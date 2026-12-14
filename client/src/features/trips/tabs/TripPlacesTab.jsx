@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 
 export const TripPlacesTab = ({ trip }) => {
+  const city = trip.destinationCity || trip.destination;
   const [places, setPlaces] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -35,7 +36,7 @@ export const TripPlacesTab = ({ trip }) => {
     setLoading(true);
     setError(null);
     try {
-      const payload = { destination: trip.destination };
+      const payload = { destination: city };
       if (cats && cats.length > 0) {
         payload.categories = cats;
       }
@@ -48,7 +49,7 @@ export const TripPlacesTab = ({ trip }) => {
       setError(
         getErrorMessage(
           err,
-          `Could not load live points of interest for ${trip.destination}. Ensure OpenTripMap API key is set.`,
+          `Could not load live points of interest for ${city}. Ensure OpenTripMap API key is set.`,
         ),
       );
     } finally {
@@ -57,10 +58,10 @@ export const TripPlacesTab = ({ trip }) => {
   };
 
   useEffect(() => {
-    if (trip.destination) {
+    if (city) {
       fetchPlaces(selectedCategory === "all" ? [] : [selectedCategory]);
     }
-  }, [trip.destination, selectedCategory]);
+  }, [city, selectedCategory]);
 
   return (
     <div className="space-y-8">
@@ -71,7 +72,7 @@ export const TripPlacesTab = ({ trip }) => {
             Attractions & Landmark Discovery
           </span>
           <h3 className="font-serif text-2xl font-bold text-[#1C1B1B]">
-            Points of Interest in {trip.destination}
+            Points of Interest in {city}
           </h3>
           <p className="text-xs text-[#54433A] mt-1">
             Curated historical monuments, vistas, and cultural hotspots from
@@ -100,9 +101,7 @@ export const TripPlacesTab = ({ trip }) => {
 
       {/* Content */}
       {loading ? (
-        <LoadingState
-          message={`Searching points of interest in ${trip.destination}...`}
-        />
+        <LoadingState message={`Searching points of interest in ${city}...`} />
       ) : error ? (
         <div className="p-8 bg-[#FFDAD6]/30 border border-[#BA1A1A]/30 rounded text-center">
           <p className="text-xs font-semibold text-[#BA1A1A]">{error}</p>
@@ -194,7 +193,7 @@ export const TripPlacesTab = ({ trip }) => {
         <EmptyState
           icon={Compass}
           title="No Landmarks Found"
-          description={`We could not identify cataloged OpenTripMap landmarks in ${trip.destination} matching the active category.`}
+          description={`We could not identify cataloged OpenTripMap landmarks in ${city} matching the active category.`}
           actionLabel="View All Categories"
           onAction={() => setSelectedCategory("all")}
         />

@@ -1,4 +1,5 @@
 import React from "react";
+import PlaceImage from "../../../components/PlaceImage";
 import { Link } from "react-router-dom";
 import {
   Calendar,
@@ -103,18 +104,18 @@ export const TripOverviewTab = ({ trip }) => {
                 : "Upcoming Milestone"}
             </p>
             <h3 className="font-serif text-2xl sm:text-3xl font-bold text-[#1C1B1B]">
-              {nextActivity?.name || `Explore ${destination} City Center`}
+              {nextActivity?.name || `Explore ${destination}`}
             </h3>
             <p className="text-xs sm:text-sm text-[#54433A] max-w-xl leading-relaxed">
               {nextActivity?.notes ||
-                `Begin your expedition in ${destination}. Stroll through historic courtyards, local markets, and scenic lakeside promenades.`}
+                "Add activities and notes in your itinerary."}
             </p>
           </div>
 
           <div className="w-full md:w-56 h-36 rounded overflow-hidden shrink-0 shadow-sm bg-[#1C1B1B]">
-            <img
-              src="https://lh3.googleusercontent.com/aida-public/AB6AXuDcahkpz5mpOYMwhwDZUc-EnvmmXYAIBqLSVrANrX2JFWwrDLFgERVUJF2ITaypkYu2inBd4HMzChumhm-VvamON_TXinZrJDM0avsuKoEaCaCwZx0B7Vt4krnF9gH9e1Rqa4Iy1X6sKLCbNu0CBlFx0I8BLagnGvGFMz3lnaV1V9yKKMb9ZXFEGpCDMFl8Sl7h1pipnCtmfs1dFQmUw-3bs4TLBp_i2XnUppxYfVripfsIiZHrdxw2Ww"
-              alt="City Palace courtyard archway"
+            <PlaceImage
+              images={trip.images}
+              alt={destination}
               className="w-full h-full object-cover transition-transform duration-700 hover:scale-105"
             />
           </div>

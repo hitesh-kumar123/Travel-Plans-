@@ -1,9 +1,13 @@
 // models/Destination.js
 const mongoose = require("mongoose");
+const { placeKey } = require("../utils/destinationCatalog");
 
 const destinationSchema = new mongoose.Schema(
   {
     name: String,
+    aliases: [String],
+    legacyIds: [mongoose.Schema.Types.ObjectId],
+    placeKey: { type: String, unique: true, sparse: true },
     city: String,
     state: String,
     zone: String,
@@ -26,5 +30,9 @@ const destinationSchema = new mongoose.Schema(
   },
   { timestamps: true },
 );
+
+destinationSchema.pre("validate", function () {
+  this.placeKey = placeKey(this);
+});
 
 module.exports = mongoose.model("Destination", destinationSchema);

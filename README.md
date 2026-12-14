@@ -384,7 +384,13 @@ cd server
 node data/seed.js
 ```
 
-This populates the `destinations` collection with sample travel destinations and images for destination autocomplete.
+The sync matches places by normalized name, city and state. It preserves unrelated records and keeps old links working when duplicates merge. Before changing existing records, it saves a local MongoDB Extended JSON backup under `tmp/destinations-*.json`. Merging duplicates needs a MongoDB replica set or Atlas for transactions.
+
+From `server/`, run `node seed.js --dry-run` to preview database changes. Run `npm run destinations:refresh` to find missing photos and sync the catalogue. To preview photo matches alone, run `node ../scripts/update_destinations.js --dry-run`.
+
+Add new places to `server/data/india_destinations.json` with a name, city, state and an empty `images` array. Coordinates help distinguish places with the same name. The updater checks Wikipedia titles and location, uses Wikimedia Commons photos, and skips conflicting matches. The site shows “Photo unavailable” when a photo fails to load.
+
+For places without a suitable Commons photo, `client/src/data/placePhotos.json` maps the original URL to a local copy under `client/public/place-photos/` and a source page for attribution. The client tries the original URL if the local file fails. Run `npm test` in `server/` to check for missing and repeated photos before publishing.
 
 ### 5. Run the Application
 

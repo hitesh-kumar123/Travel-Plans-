@@ -1,0 +1,32 @@
+{
+  "https://shop.museumsofindia.org/sites/default/files/2017-10/DSC_0314.JPG": {
+    "file": "/place-photos/src-museum-jaipur.jpg",
+    "credit": "Museums of India",
+    "source": "https://shop.museumsofindia.org/node/391"
+  },
+  "https://shop.museumsofindia.org/sites/default/files/2017-11/04_6.JPG": {
+    "file": "/place-photos/turban-museum-jaipur.jpg",
+    "credit": "Museums of India",
+    "source": "https://shop.museumsofindia.org/index.php/node/386"
+  },
+  "https://i.pinimg.com/736x/c9/84/1e/c9841eac7ff60bb2f840a934172a0d8a.jpg": {
+    "file": "/place-photos/suraj-pol-jaipur.jpg",
+    "credit": "Pinterest",
+    "source": "https://in.pinterest.com/pin/suraj-pol-gate-jaipur-in-2025--787637422370017520/"
+  },
+  "https://cdn.s3waas.gov.in/s317d63b1625c816c22647a73e1482372b/uploads/2018/03/2018040210.jpg": {
+    "file": "/place-photos/kishtwar-national-park.jpg",
+    "credit": "District Kishtwar",
+    "source": "https://kishtwar.nic.in/gallery/kishtwar-national-park/"
+  },
+  "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/11/09/79/44/matshya-darshani.jpg?h=1200&s=1&w=1200": {
+    "file": "/place-photos/matsyadarshini-aquarium.jpg",
+    "credit": "Tripadvisor",
+    "source": "https://www.tripadvisor.com.au/Attraction_Review-g297588-d3651818-Reviews-Matsya_Darshini-Visakhapatnam_Visakhapatnam_District_Andhra_Pradesh.html"
+  },
+  "https://www.khaskhabar.com/s3-storage/khaskhabar/khaskhabarimages/img500/30-1539947619-346838-khaskhabar.jpg": {
+    "file": "/place-photos/police-shahid-smarak-jaipur.jpg",
+    "credit": "Khas Khabar",
+    "source": "https://www.khaskhabar.com/local/rajasthan/jaipur-news/jaipur-news--tribute-to-martyrs-policemen-on-rpa-and-trimurti-circle-shaheed-memorial-news-hindi-2-346838-KKN.html"
+  }
+}

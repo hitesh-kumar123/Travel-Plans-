@@ -1,16 +1,8 @@
 const crypto = require("crypto");
 const Trip = require("../models/Trip");
-const Destination = require("../models/Destination");
+const { refreshTripImages } = require("../utils/tripImages");
 const Expense = require("../models/Expense");
 const PackingList = require("../models/PackingList");
-
-/**
- * Escape special regex metacharacters in a string so it can be safely
- * interpolated into a RegExp without altering the intended pattern.
- */
-function escapeRegExp(string) {
-  return string.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
 
 // Create new trip
 exports.createTrip = async (req, res) => {
@@ -37,25 +29,10 @@ exports.createTrip = async (req, res) => {
       return res.status(400).json({ msg: "Budget cannot be negative" });
     }
 
-    // Default images
-    let images = [];
-    if (destination) {
-      // Find destination in DB by name case-insensitively
-      const regex = new RegExp(`^${escapeRegExp(destination)}$`, "i");
-
-      const dest = await Destination.findOne({
-        name: regex,
-      });
-
-      if (dest && dest.images && dest.images.length > 0) {
-        images = dest.images;
-      }
-    }
-
     const newTrip = new Trip({
       user: req.user.id,
       destination,
-      images,
+      destinationId: req.body.destinationId,
       startDate,
       endDate,
       description,
@@ -66,6 +43,7 @@ exports.createTrip = async (req, res) => {
       transportation,
     });
 
+    await refreshTripImages([newTrip]);
     const trip = await newTrip.save();
     res.json(trip);
   } catch (err) {
@@ -83,12 +61,13 @@ exports.getUserTrips = async (req, res) => {
 
     const [trips, total] = await Promise.all([
       Trip.find({ user: req.user.id })
-        .sort({ startDate: -1 })
+        .sort({ startDate: -1, _id: 1 })
         .skip(skip)
         .limit(limit),
       Trip.countDocuments({ user: req.user.id }),
     ]);
 
+    await refreshTripImages(trips);
     const totalPages = Math.ceil(total / limit);
 
     res.json({
@@ -117,6 +96,7 @@ exports.getTrip = async (req, res) => {
       return res.status(403).json({ message: "Access denied" });
     }
 
+    await refreshTripImages([trip]);
     res.json(trip);
   } catch (err) {
     console.error(err.message);
@@ -159,23 +139,15 @@ exports.updateTrip = async (req, res) => {
       }
     });
 
-    // Update images if destination changed
-    if (updateData.destination && updateData.destination !== trip.destination) {
-      const regex = new RegExp(
-        `^${escapeRegExp(updateData.destination)}$`,
-        "i",
-      );
-
-      const dest = await Destination.findOne({
-        name: regex,
-      });
-
-      if (dest && dest.images && dest.images.length > 0) {
-        updateData.images = dest.images;
-      }
+    if (
+      req.body.destinationId !== undefined ||
+      (updateData.destination !== undefined &&
+        updateData.destination !== trip.destination)
+    ) {
+      updateData.destinationId = req.body.destinationId;
     }
-
     trip.set(updateData);
+    await refreshTripImages([trip]);
     await trip.save();
 
     res.json(trip);
@@ -238,6 +210,7 @@ exports.getSharedTrip = async (req, res) => {
     if (!trip || !trip.shareEnabled)
       return res.status(404).json({ msg: "Shared trip not found or disabled" });
 
+    await refreshTripImages([trip]);
     res.json(trip);
   } catch (err) {
     console.error(err.message);

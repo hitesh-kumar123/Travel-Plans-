@@ -1,3 +1,4 @@
+import PlaceImage from "./PlaceImage";
 import React from "react";
 import { Link } from "react-router-dom";
 import { Star, MapPin, ArrowUpRight } from "lucide-react";
@@ -16,10 +17,6 @@ export const DestinationCard = ({ destination }) => {
     best_time_to_visit,
   } = destination;
 
-  const fallbackImage =
-    "https://images.unsplash.com/photo-1599661046289-e31897846e41?auto=format&fit=crop&w=800&q=80";
-  const imageSrc = images && images.length > 0 ? images[0] : fallbackImage;
-
   return (
     <Link
       to={`/destinations/${_id}`}
@@ -27,15 +24,11 @@ export const DestinationCard = ({ destination }) => {
     >
       {/* Image container with subtle hover zoom */}
       <div className="relative h-72 w-full overflow-hidden bg-[#F0EDED]">
-        <img
-          src={imageSrc}
+        <PlaceImage
+          images={images}
           alt={name}
           className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
           loading="lazy"
-          onError={(e) => {
-            e.target.onerror = null;
-            e.target.src = fallbackImage;
-          }}
         />
 
         {/* Gradient Scrim for editorial contrast */}

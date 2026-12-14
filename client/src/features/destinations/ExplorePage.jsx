@@ -1,15 +1,9 @@
+import PlaceImage from "../../components/PlaceImage";
 import React, { useState, useEffect, useRef } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { destinationsApi } from "../../services/api/destinationsApi";
 import LoadingState from "../../components/LoadingState";
-import {
-  Search,
-  ArrowRight,
-  ChevronLeft,
-  ChevronRight,
-  Compass,
-  X,
-} from "lucide-react";
+import { Search, ArrowRight, ChevronLeft, ChevronRight, X } from "lucide-react";
 
 export const ExplorePage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -46,69 +40,73 @@ export const ExplorePage = () => {
     setLocalSearch(searchQuery);
   }, [searchQuery]);
 
-  const fetchDestinations = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const params = {
-        page: currentPage,
-        limit: ITEMS_PER_PAGE,
-      };
-      if (searchQuery) params.search = searchQuery;
-      if (activeZone !== "all" && activeZone !== "popular") {
-        params.zone = activeZone;
-      }
-
-      const res = await destinationsApi.getAll(params);
-      const resData = res.data;
-
-      if (resData && Array.isArray(resData.destinations)) {
-        setDestinations(resData.destinations);
-        setTotalPages(resData.totalPages || 1);
-        setTotalCount(resData.total || 0);
-      } else if (Array.isArray(resData)) {
-        // Fallback filtering if backend returns plain array
-        const filtered = resData.filter((dest) => {
-          if (searchQuery) {
-            const q = searchQuery.toLowerCase();
-            const matchName = dest.name?.toLowerCase().includes(q);
-            const matchCity = dest.city?.toLowerCase().includes(q);
-            const matchState = dest.state?.toLowerCase().includes(q);
-            if (!matchName && !matchCity && !matchState) return false;
-          }
-          if (activeZone !== "all" && activeZone !== "popular") {
-            if (
-              dest.zone &&
-              !dest.zone.toLowerCase().includes(activeZone.toLowerCase())
-            ) {
-              return false;
-            }
-          }
-          return true;
-        });
-
-        const calculatedTotalPages =
-          Math.ceil(filtered.length / ITEMS_PER_PAGE) || 1;
-        setTotalPages(calculatedTotalPages);
-        setTotalCount(filtered.length);
-
-        const start = (currentPage - 1) * ITEMS_PER_PAGE;
-        setDestinations(filtered.slice(start, start + ITEMS_PER_PAGE));
-      } else {
-        setDestinations([]);
-        setTotalPages(1);
-        setTotalCount(0);
-      }
-    } catch (err) {
-      console.warn("Failed to fetch destinations:", err);
-      setError("Unable to load the destinations catalogue.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    fetchDestinations();
+    const controller = new AbortController();
+    const fetchDestinations = async (signal) => {
+      setLoading(true);
+      setError(null);
+      try {
+        const params = {
+          page: currentPage,
+          limit: ITEMS_PER_PAGE,
+        };
+        if (searchQuery) params.search = searchQuery;
+        if (activeZone !== "all" && activeZone !== "popular") {
+          params.zone = activeZone;
+        }
+
+        const res = await destinationsApi.getAll(params);
+        if (signal.aborted) return;
+        const resData = res.data;
+
+        if (resData && Array.isArray(resData.destinations)) {
+          setDestinations(resData.destinations);
+          setTotalPages(resData.totalPages || 1);
+          setTotalCount(resData.total || 0);
+        } else if (Array.isArray(resData)) {
+          // Fallback filtering if backend returns plain array
+          const filtered = resData.filter((dest) => {
+            if (searchQuery) {
+              const q = searchQuery.toLowerCase();
+              const matchName = dest.name?.toLowerCase().includes(q);
+              const matchCity = dest.city?.toLowerCase().includes(q);
+              const matchState = dest.state?.toLowerCase().includes(q);
+              if (!matchName && !matchCity && !matchState) return false;
+            }
+            if (activeZone !== "all" && activeZone !== "popular") {
+              if (
+                dest.zone &&
+                !dest.zone.toLowerCase().includes(activeZone.toLowerCase())
+              ) {
+                return false;
+              }
+            }
+            return true;
+          });
+
+          const calculatedTotalPages =
+            Math.ceil(filtered.length / ITEMS_PER_PAGE) || 1;
+          setTotalPages(calculatedTotalPages);
+          setTotalCount(filtered.length);
+
+          const start = (currentPage - 1) * ITEMS_PER_PAGE;
+          setDestinations(filtered.slice(start, start + ITEMS_PER_PAGE));
+        } else {
+          setDestinations([]);
+          setTotalPages(1);
+          setTotalCount(0);
+        }
+      } catch (err) {
+        if (signal.aborted) return;
+        console.warn("Failed to fetch destinations:", err);
+        setError("Unable to load the destinations catalogue.");
+      } finally {
+        if (!signal.aborted) setLoading(false);
+      }
+    };
+
+    fetchDestinations(controller.signal);
+    return () => controller.abort();
   }, [activeZone, searchQuery, currentPage]);
 
   const handleSearchSubmit = (e) => {
@@ -151,54 +149,6 @@ export const ExplorePage = () => {
       });
     }
   };
-
-  // Curated fallback if DB is completely empty and no search/filters applied
-  const isFiltered = Boolean(
-    searchQuery.trim() || (activeZone !== "all" && activeZone !== "popular"),
-  );
-
-  const defaultCuratedDestinations = [
-    {
-      _id: "jaipur",
-      name: "Jaipur",
-      state: "Rajasthan",
-      imageUrl:
-        "https://lh3.googleusercontent.com/aida-public/AB6AXuDAfnq0VBo3FZ9nKCt6lqkYkXkMIYPYXfSB8g-MkvhXQm-WQiFNv3o5gnvs0oe15uMp0yahwQi4WbxZJWu4rZqs4j-0Z8ZVLSaSmO2x2847ohAT5kpg2aG1W-_-DCu7muPtt3qS-7h99qV_Caomzeq2njg3zD8BhSD__ZbL0D1NYzUwJ6ebOeTHETxuj0ZJI_GqwlVk4rqZhb7SQpkYBjEH01oiKu_tYpbMR7zZxHREZSKmZZE0S6XUCg",
-      gridSpan: "md:col-span-8 h-[480px]",
-    },
-    {
-      _id: "kerala",
-      name: "Kerala",
-      state: "South India",
-      imageUrl:
-        "https://lh3.googleusercontent.com/aida-public/AB6AXuCZaWG-1I37o30-x7EMPUBOx8gxI6RvWQIUMhH_1jZG6dudLwDq8z0gukjByWNoCg6-2frqu8j8jHIhv50VLU2G3KWzyzhdjCkfPHvI7h4YnMzWoQL43RDx93ZHThdtXC8owpZg-1GSinW37ltxYK-5Z6k-ISB7TFGDq6jVutgnGwPoYAzOnryR3dYOZgrvlSZqEmXnehyx-QKgMYEQLJl_3dXsbXWjOh78ZWes_gntHGfZVJqNNTqKmg",
-      gridSpan: "md:col-span-4 h-[480px]",
-    },
-    {
-      _id: "goa",
-      name: "Goa",
-      state: "West Coast",
-      imageUrl:
-        "https://lh3.googleusercontent.com/aida-public/AB6AXuC1HlmHFMnbrftuq8151JdqUBJcq_kkrv4bcTdxXYWoa1zO2pCkr4Sk6YPM90whHi-t2iNjolmhOkarRRb9MzOj3N3FDSpoxWucNqtD6W_uxPC8blfPD9xk1cdhiCarqqFk9Lo0H-vTJHOBu0TgpMJslVoWk1EvNWJci1RkFwva5Rd--kg1Puw1wGh84gLa-eVo-iXRJpfVsrgz6YFH1I04QcVpX-yBPy6U9tb5l9M2-leCnSKN5QbSoQ",
-      gridSpan: "md:col-span-4 h-[400px]",
-    },
-    {
-      _id: "varanasi",
-      name: "Varanasi",
-      state: "Uttar Pradesh",
-      imageUrl:
-        "https://lh3.googleusercontent.com/aida-public/AB6AXuAB1XtALEQrneuH0KhU7_s-2F5o7VLYETnd2Wdw9IVWt-6LqqaE2a7ZK8wrIYQgG171adUp1IxjE3bo6PX3ji6rf0HpUIDtBexWzUajhWrM1dr6m41rnOXSkZeoJQ61pRTCFgtgjNc5VpFfk_3_ALCIbhDGMw-9ivzLZmVpoO51_Hl1cuAN2Uuy-Y8x3DPldlGHZHN1arM-nPmyGCXJBTqqBlHyQCvIn3Zf0Iv3Sv4Dk-0_Uo_VnD5PGA",
-      gridSpan: "md:col-span-4 h-[400px]",
-    },
-    {
-      _id: "manali",
-      name: "Manali",
-      state: "Himachal Pradesh",
-      imageUrl:
-        "https://lh3.googleusercontent.com/aida-public/AB6AXuAerAQxqxzgJBiT-gJQQaWKf8X_NbfvMkZBIHn0SvVozFMx_DdbIjHN-duzejabsNNYHOVTgBhHxB73yKB9VbRX-AtBM55SQjNqSz2V8qQ3lZhgzEKwtbw-GUDe25LBS0kMDkHKfQ3Zp9lrJvzVpZbQQqE0Z0fPkAO7f6zM3YwFm2Cd7dPBxspEp55m310sct7XQ4Z6OOjnxHFH8Ofa2Lofo34pmM3bgBZQWn_u_SHLwWyiZTHAHgTVNQ",
-      gridSpan: "md:col-span-4 h-[400px]",
-    },
-  ];
 
   return (
     <div className="bg-[#FCF9F8] text-[#1C1B1B] min-h-screen pb-32">
@@ -266,7 +216,7 @@ export const ExplorePage = () => {
           activeZone === "North India") && (
           <section className="w-full px-4 sm:px-8 lg:px-16 max-w-7xl mx-auto pb-24">
             <Link
-              to="/destinations/udaipur"
+              to="/explore?search=Udaipur"
               className="relative w-full h-[520px] sm:h-[720px] overflow-hidden rounded block bg-[#1C1B1B] group image-zoom cursor-pointer shadow-sm"
             >
               <div
@@ -330,7 +280,7 @@ export const ExplorePage = () => {
           <div className="p-8 bg-[#FFDAD6]/30 border border-[#BA1A1A]/30 rounded text-center">
             <p className="text-xs font-semibold text-[#BA1A1A]">{error}</p>
           </div>
-        ) : destinations.length === 0 && isFiltered ? (
+        ) : destinations.length === 0 ? (
           /* ── 5. EMPTY SEARCH / FILTER STATE ── */
           <div className="py-16 px-4 bg-white/70 border border-[#DAC2B6]/40 rounded text-center space-y-4 max-w-xl mx-auto shadow-xs">
             <div className="w-12 h-12 rounded-full bg-[#F6F3F2] flex items-center justify-center mx-auto text-[#6C2F00]">
@@ -361,18 +311,11 @@ export const ExplorePage = () => {
         ) : (
           <>
             <div className="grid grid-cols-1 md:grid-cols-12 gap-6 sm:gap-8">
-              {(destinations.length > 0
-                ? destinations
-                : defaultCuratedDestinations
-              ).map((dest, idx) => {
+              {destinations.map((dest, idx) => {
                 const isLarge = idx % 5 === 0;
                 const spanClass = isLarge
                   ? "md:col-span-8 h-[480px]"
                   : "md:col-span-4 h-[480px]";
-                const cover =
-                  dest.imageUrl ||
-                  (dest.images && dest.images[0]) ||
-                  "https://images.unsplash.com/photo-1599661046289-e31897846e41?auto=format&fit=crop&w=1200&q=80";
 
                 return (
                   <Link
@@ -380,9 +323,10 @@ export const ExplorePage = () => {
                     to={`/destinations/${dest.slug || dest._id}`}
                     className={`relative ${spanClass} overflow-hidden rounded bg-[#1C1B1B] group image-zoom cursor-pointer shadow-sm`}
                   >
-                    <div
-                      className="w-full h-full bg-cover bg-center absolute inset-0 transform transition-transform duration-700 group-hover:scale-105"
-                      style={{ backgroundImage: `url("${cover}")` }}
+                    <PlaceImage
+                      images={dest.images}
+                      alt={dest.name}
+                      className="w-full h-full object-cover absolute inset-0 transition-transform duration-700 group-hover:scale-105"
                     />
                     <div className="absolute inset-0 scrim-bottom" />
                     <div className="absolute bottom-0 left-0 p-8 text-white">
@@ -390,7 +334,8 @@ export const ExplorePage = () => {
                         {dest.name}
                       </h4>
                       <p className="text-xs text-[#FFB68C] font-semibold uppercase tracking-widest mt-1.5">
-                        {dest.state || dest.zone || "India"}
+                        {[dest.city, dest.state].filter(Boolean).join(", ") ||
+                          "India"}
                       </p>
                     </div>
                   </Link>

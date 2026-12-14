@@ -6,6 +6,7 @@ import Button from "../../../components/Button";
 import { CloudSun, Wind, Droplets, Thermometer, Calendar } from "lucide-react";
 
 export const TripWeatherTab = ({ trip }) => {
+  const city = trip.destinationCity || trip.destination;
   const [current, setCurrent] = useState(null);
   const [forecast, setForecast] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -16,8 +17,8 @@ export const TripWeatherTab = ({ trip }) => {
     setError(null);
     try {
       const [curRes, foreRes] = await Promise.all([
-        weatherApi.getCurrent(trip.destination),
-        weatherApi.getForecast(trip.destination),
+        weatherApi.getCurrent(city),
+        weatherApi.getForecast(city),
       ]);
       setCurrent(curRes.data);
       setForecast(foreRes.data?.forecast || []);
@@ -26,7 +27,7 @@ export const TripWeatherTab = ({ trip }) => {
       setError(
         getErrorMessage(
           err,
-          `Could not fetch live weather forecast for ${trip.destination}. Verify WEATHER_API_KEY in backend.`,
+          `Could not fetch live weather forecast for ${city}. Verify WEATHER_API_KEY in backend.`,
         ),
       );
     } finally {
@@ -35,8 +36,8 @@ export const TripWeatherTab = ({ trip }) => {
   };
 
   useEffect(() => {
-    if (trip.destination) fetchWeather();
-  }, [trip.destination]);
+    if (city) fetchWeather();
+  }, [city]);
 
   return (
     <div className="space-y-10">
@@ -46,7 +47,7 @@ export const TripWeatherTab = ({ trip }) => {
           Atmospheric Conditions
         </span>
         <h3 className="font-serif text-2xl font-bold text-[#1C1B1B]">
-          Weather Forecast for {trip.destination}
+          Weather Forecast for {city}
         </h3>
         <p className="text-xs text-[#54433A] mt-1">
           Live meteorological reports from OpenWeather to help you pack
@@ -56,7 +57,7 @@ export const TripWeatherTab = ({ trip }) => {
 
       {loading ? (
         <LoadingState
-          message={`Observing atmospheric conditions in ${trip.destination}...`}
+          message={`Observing atmospheric conditions in ${city}...`}
         />
       ) : error ? (
         <div className="p-8 bg-[#FFDAD6]/30 border border-[#BA1A1A]/30 rounded text-center">

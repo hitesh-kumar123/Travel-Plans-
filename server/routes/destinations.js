@@ -2,23 +2,34 @@
 const router = require("express").Router();
 const Destination = require("../models/Destination");
 
+const escape = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const zoneNames = {
+  "North India": "Northern",
+  "South India": "Southern",
+  "East India": "Eastern",
+  "West India": "Western",
+  "Central India": "Central",
+};
+
 // Get all destinations with optional search, zone, city, state and pagination
 router.get("/", async (req, res) => {
   try {
     const { city, state, type, zone, search, page, limit } = req.query;
     let filter = {};
 
-    if (city) filter.city = new RegExp(city, "i");
-    if (state) filter.state = new RegExp(state, "i");
+    if (city) filter.city = new RegExp(escape(city), "i");
+    if (state) filter.state = new RegExp(escape(state), "i");
     if (type) filter.type = type;
     if (zone && zone !== "all" && zone !== "popular") {
-      filter.zone = new RegExp(zone, "i");
+      filter.zone = new RegExp(escape(zoneNames[zone] || zone), "i");
     }
 
     if (search && search.trim()) {
-      const searchRegex = new RegExp(search.trim(), "i");
+      const searchRegex = new RegExp(escape(search.trim()), "i");
       filter.$or = [
         { name: searchRegex },
+        { aliases: searchRegex },
+        { type: searchRegex },
         { city: searchRegex },
         { state: searchRegex },
         { zone: searchRegex },
@@ -33,7 +44,10 @@ router.get("/", async (req, res) => {
 
       const [total, data] = await Promise.all([
         Destination.countDocuments(filter),
-        Destination.find(filter).skip(skip).limit(itemsPerPage),
+        Destination.find(filter)
+          .sort({ _id: 1 })
+          .skip(skip)
+          .limit(itemsPerPage),
       ]);
 
       return res.json({
@@ -45,7 +59,7 @@ router.get("/", async (req, res) => {
       });
     }
 
-    const data = await Destination.find(filter);
+    const data = await Destination.find(filter).sort({ _id: 1 });
     res.json(data);
   } catch (err) {
     console.error("Destinations fetch error:", err);
@@ -63,10 +77,17 @@ router.get("/search", async (req, res) => {
     }
 
     // Case-insensitive regex search by name or city
-    const regex = new RegExp(trimmedQ, "i");
+    const regex = new RegExp(escape(trimmedQ), "i");
     const data = await Destination.find({
-      $or: [{ name: regex }, { city: regex }, { state: regex }],
-    }).limit(10);
+      $or: [
+        { name: regex },
+        { aliases: regex },
+        { city: regex },
+        { state: regex },
+      ],
+    })
+      .sort({ _id: 1 })
+      .limit(10);
     res.json(data);
   } catch (err) {
     console.error("Autocomplete search error:", err);
@@ -81,12 +102,13 @@ router.get("/:id", async (req, res) => {
     let data = null;
 
     if (idOrSlug.match(/^[0-9a-fA-F]{24}$/)) {
-      data = await Destination.findById(idOrSlug);
+      data = await Destination.findOne({
+        $or: [{ _id: idOrSlug }, { legacyIds: idOrSlug }],
+      });
     } else {
       // Find by case-insensitive name
-      data = await Destination.findOne({
-        name: new RegExp(`^${idOrSlug}$`, "i"),
-      });
+      const name = new RegExp("^" + escape(idOrSlug) + "$", "i");
+      data = await Destination.findOne({ $or: [{ name }, { aliases: name }] });
     }
 
     if (!data) return res.status(404).json({ error: "Destination not found" });

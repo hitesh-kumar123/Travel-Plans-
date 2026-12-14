@@ -1,3 +1,4 @@
+import PlaceImage from "../../components/PlaceImage";
 import React, { useState, useEffect } from "react";
 import {
   useParams,
@@ -141,10 +142,6 @@ export const TripDetailPage = () => {
   }
 
   const { destination, startDate, endDate, status, budget, images = [] } = trip;
-  const coverImage =
-    images && images.length > 0
-      ? images[0]
-      : "https://lh3.googleusercontent.com/aida-public/AB6AXuAP7Eydm5klYyHztk8KE4KpZIyD83iGhMUvryuywAzGAGgOn2jZs7FQbQWQOMeKhHlwAYGAeSpvj-1Y5hO08P4zVVUvvz9LzlXTRS5mAFaDA6r9AtzD5ZPvz7VZQYOz31KH_L4ULdg08ExDnOTOpYzQUH9jOCNGkrTVjXE6cwibu4jNnQe5c6N3aH39Xj1H5iOFxaQLiRQStop3An0PGby3Rw5rjaiBFJgfc3oZriy_ucxO1VVg39hkDA";
 
   const formatDate = (d) => {
     if (!d) return "";
@@ -169,9 +166,11 @@ export const TripDetailPage = () => {
     <div className="min-h-screen bg-[#FCF9F8] pb-24">
       {/* ── 1. CINEMATIC HERO HEADER ── */}
       <section className="relative w-full h-[580px] sm:h-[680px] bg-[#1C1B1B] overflow-hidden">
-        <div
-          className="absolute inset-0 bg-cover bg-center"
-          style={{ backgroundImage: `url("${coverImage}")` }}
+        <PlaceImage
+          images={images}
+          alt={destination}
+          loading="eager"
+          className="absolute inset-0 w-full h-full object-cover"
         />
         <div className="absolute inset-0 scrim-top" />
         <div className="absolute inset-0 scrim-bottom" />

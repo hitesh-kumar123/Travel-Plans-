@@ -9,10 +9,12 @@ export const CreateTripModal = ({
   isOpen,
   onClose,
   initialDestination = "",
+  initialDestinationId,
   onTripCreated,
 }) => {
   const [formData, setFormData] = useState({
     destination: initialDestination,
+    destinationId: initialDestinationId,
     startDate: "",
     endDate: "",
     budget: "",
@@ -29,21 +31,26 @@ export const CreateTripModal = ({
 
   useEffect(() => {
     if (initialDestination) {
-      setFormData((prev) => ({ ...prev, destination: initialDestination }));
+      setFormData((prev) => ({
+        ...prev,
+        destination: initialDestination,
+        destinationId: initialDestinationId,
+      }));
     }
-  }, [initialDestination]);
+  }, [initialDestination, initialDestinationId]);
 
   useEffect(() => {
     const q = formData.destination.trim();
-    if (q.length < 2) {
+    if (formData.destinationId || q.length < 2) {
       setAutocompleteResults([]);
       return;
     }
 
+    let active = true;
     const timer = setTimeout(async () => {
       try {
         const res = await destinationsApi.search(q);
-        if (Array.isArray(res.data)) {
+        if (active && Array.isArray(res.data)) {
           setAutocompleteResults(res.data);
         }
       } catch (err) {
@@ -51,8 +58,11 @@ export const CreateTripModal = ({
       }
     }, 250);
 
-    return () => clearTimeout(timer);
-  }, [formData.destination]);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [formData.destination, formData.destinationId]);
 
   if (!isOpen) return null;
 
@@ -79,6 +89,7 @@ export const CreateTripModal = ({
 
     const payload = {
       destination: formData.destination.trim(),
+      destinationId: formData.destinationId,
       startDate: formData.startDate,
       endDate: formData.endDate,
       description: formData.description.trim(),
@@ -168,7 +179,11 @@ export const CreateTripModal = ({
               required
               value={formData.destination}
               onChange={(e) =>
-                setFormData({ ...formData, destination: e.target.value })
+                setFormData({
+                  ...formData,
+                  destination: e.target.value,
+                  destinationId: undefined,
+                })
               }
               placeholder="e.g. Udaipur, Jaipur, Kerala, Varanasi"
               className="w-full bg-transparent border-0 border-b border-[#DAC2B6] py-3 text-base text-[#1C1B1B] placeholder-[#877369]/50 focus:ring-0 focus:border-[#6C2F00] transition-colors"
@@ -183,7 +198,8 @@ export const CreateTripModal = ({
                     onClick={() => {
                       setFormData({
                         ...formData,
-                        destination: item.city || item.name,
+                        destination: item.name,
+                        destinationId: item._id,
                       });
                       setAutocompleteResults([]);
                     }}

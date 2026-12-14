@@ -1,3 +1,4 @@
+import PlaceImage from "../../components/PlaceImage";
 import React, { useState, useEffect } from "react";
 import { useParams, Link } from "react-router-dom";
 import { tripsApi } from "../../services/api/tripsApi";
@@ -87,11 +88,6 @@ export const SharedTripPage = () => {
     images = [],
   } = trip;
 
-  const coverImage =
-    images && images.length > 0
-      ? images[0]
-      : "https://images.unsplash.com/photo-1599661046289-e31897846e41?auto=format&fit=crop&w=1600&q=85";
-
   const formatDate = (d) => {
     if (!d) return "";
     return new Date(d).toLocaleDateString("en-IN", {
@@ -106,8 +102,9 @@ export const SharedTripPage = () => {
     <div className="min-h-screen bg-[#FCF9F8] pb-24">
       {/* Hero Banner */}
       <div className="relative h-72 sm:h-96 w-full overflow-hidden bg-[#1C1B1B]">
-        <img
-          src={coverImage}
+        <PlaceImage
+          images={images}
+          loading="eager"
           alt={destination}
           className="w-full h-full object-cover object-center"
         />

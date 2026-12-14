@@ -1,9 +1,10 @@
+import PlaceImage from "../../components/PlaceImage";
 import React, { useState, useEffect } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { tripsApi } from "../../services/api/tripsApi";
 import CreateTripModal from "./CreateTripModal";
 import LoadingState from "../../components/LoadingState";
-import { ArrowRight, Plus, MapPin, Calendar } from "lucide-react";
+import { ArrowRight, Plus } from "lucide-react";
 
 export const MyJourneyPage = () => {
   const [trips, setTrips] = useState([]);
@@ -45,46 +46,11 @@ export const MyJourneyPage = () => {
   });
 
   const upcomingTrip =
-    trips.find((t) => t.status === "planned" || t.status === "ongoing") ||
-    trips[0];
+    filteredTrips.find(
+      (t) => t.status === "planned" || t.status === "ongoing",
+    ) || filteredTrips[0];
 
-  const pastTrips = trips.filter((t) => t._id !== upcomingTrip?._id);
-
-  // Stitch Default Placeholder Past Journeys for Rich Experience if user has fewer trips
-  const defaultPastJourneys = [
-    {
-      _id: "demo-jaipur",
-      destination: "Jaipur",
-      dateLabel: "Oct 2025 | Completed",
-      imageUrl:
-        "https://lh3.googleusercontent.com/aida-public/AB6AXuCop9_SUGmoIs8xdYJa5NPHUgJmnmEwh8ERGIz_QNasOM6UHaTVahV3K1wOz6L2u3SROQd2UPS_fZc2TPnz--AyMWSxPG3woCr7fU38exkAkmaezXjYNk2YBb0bxobTclTFcMeHWXppUx_SQlXzc2IEessiDKzephcx0bQRv1USw3ih39tNNKcSoCLdcqwM7m2tea60cEEaxzQhlWEjJQbkRuWRMlgXFeapJ_dr19cRKIzOMkYHwZ_XHQ",
-      spanClass: "md:col-span-7 aspect-square",
-    },
-    {
-      _id: "demo-goa",
-      destination: "Goa",
-      dateLabel: "Dec 2024 | Completed",
-      imageUrl:
-        "https://lh3.googleusercontent.com/aida-public/AB6AXuDyGZCCvghXSWdIxVaevzBGf8KlCybaCeZfNyAlyQDmMLFWFc4BR0IzirEpCDMGgyhr-mi1CQw5SXk-B07gyA9ITXW6Wouj5fe4yapvsVfKw2srcmH3uVeX0HGG_gLA8IkvMNocPTtngjdg2sAqyqfaQvAiAxgudYICwI0Uh7jwHol91QtIaxYvC2gtVqdvaiVThfqTVFOvTFxoiRmCBJTfE4SdW-GG-J941oAsZrJWMOzxqh7B5WbE-w",
-      spanClass: "md:col-span-5 aspect-[3/4] md:aspect-auto md:h-full md:mt-24",
-    },
-    {
-      _id: "demo-kerala",
-      destination: "Kerala",
-      dateLabel: "Jan 2024 | Completed",
-      imageUrl:
-        "https://lh3.googleusercontent.com/aida-public/AB6AXuAYC5DfuwRa0_Zyydy072tLcyVWtKY34LduwzawRsxmJwk7nbj4XD8va8ofH3xJVIv5HyIz3TuWQzsLcA0ajTW56DiQT8LRoIPYn-YJwugjVaPMR7o7JQG5yyX6GB--fUA3LZYzSYSm-QiLE6VlcVV0RmxIaojqvwUi7BiB4TQ42pfW1zrLO2JvPgextoQ-N2E-vto2gY1lesebHAPBCnN54afLIH9SZwwQw45hq3GEYyrgt9r0rfb0YQ",
-      spanClass: "md:col-span-8 aspect-video md:aspect-[16/9] md:-mt-12 z-10",
-    },
-    {
-      _id: "demo-varanasi",
-      destination: "Varanasi",
-      dateLabel: "Nov 2023 | Completed",
-      imageUrl:
-        "https://lh3.googleusercontent.com/aida-public/AB6AXuAPHB5fKZtlks1MDfVe3TfRskbijreFZnQX-6FjcBJKjQ_QDwTohmzREJAUEx6_R-4wC24p_1CNC8FShNQF8ocTvRIK2DirmZJxb1pqc4opO0xp-jAUk3MCbfSAbE397n0FO5Gn5iy0ePCu71HfUWwK19pkJxJBwrMnuvE6LF5MkNQ_ayeybUJImVnYiOfHZpcqny0X0x0CGJ9OrEi7y7lZDoy4juOS-8SYYUZ47El0RwjIuagTvDJ8WQ",
-      spanClass: "md:col-span-4 aspect-square md:aspect-[3/4] md:mt-24",
-    },
-  ];
+  const pastTrips = filteredTrips.filter((t) => t._id !== upcomingTrip?._id);
 
   return (
     <div className="bg-[#FCF9F8] text-[#1C1B1B] min-h-screen pt-32 pb-32">
@@ -142,19 +108,18 @@ export const MyJourneyPage = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-16 mb-24">
           <LoadingState message="Unpacking your journey archives..." />
         </div>
+      ) : error ? (
+        <p className="text-center text-red-800">{error}</p>
       ) : upcomingTrip ? (
         <section className="px-4 sm:px-8 lg:px-16 max-w-7xl mx-auto mb-24">
           <div
             onClick={() => navigate(`/trips/${upcomingTrip._id}`)}
             className="relative w-full aspect-[4/3] md:aspect-[21/9] rounded overflow-hidden group cursor-pointer shadow-sm bg-[#1C1B1B]"
           >
-            <img
+            <PlaceImage
+              images={upcomingTrip.images}
               alt={upcomingTrip.destination}
               className="absolute inset-0 w-full h-full object-cover transition-transform duration-1000 group-hover:scale-105"
-              src={
-                upcomingTrip.destinationImageUrl ||
-                "https://lh3.googleusercontent.com/aida-public/AB6AXuCPK7Kb014ApSbqJiWUFvuGCH4yM7yCOpPNisGK8_FTjqE1hssMdn34_nB412kz_X3WHnEFvMbz5T6r2SOz_lfv5m7YrXvf5Xgmrqm9f1zNPTvgPj2J6JpEbC5kx0payiVFuEXDlXDb1uH_zlzQHOciJF4rSHIWK0Lbh6-rMGSleYJr9sIXrFl3fNlVaS_qTQI8Ft0FEZkApiwAhVemWiN6K0vp9y38nnXRfjU_t0Z0LRVhtrdmtXK3dA"
-              }
             />
             <div className="absolute inset-0 scrim-bottom" />
             <div className="absolute bottom-0 left-0 w-full p-8 md:p-12 flex flex-col md:flex-row md:justify-between md:items-end gap-6 text-white">
@@ -172,7 +137,9 @@ export const MyJourneyPage = () => {
                 <h2 className="font-serif text-3xl sm:text-5xl font-bold leading-tight">
                   {upcomingTrip.destination}
                 </h2>
-                <p className="text-sm sm:text-base opacity-90 mt-1">India</p>
+                <p className="text-sm sm:text-base opacity-90 mt-1">
+                  {upcomingTrip.destinationCity || "India"}
+                </p>
               </div>
               <button
                 type="button"
@@ -184,6 +151,8 @@ export const MyJourneyPage = () => {
             </div>
           </div>
         </section>
+      ) : trips.length ? (
+        <p className="text-center">No trips match this filter.</p>
       ) : (
         <section className="px-4 sm:px-8 lg:px-16 max-w-7xl mx-auto mb-24 text-center py-16 bg-white/50 border border-[#DAC2B6]/30 rounded">
           <h3 className="font-serif text-2xl font-bold text-[#1C1B1B] mb-2">
@@ -207,64 +176,44 @@ export const MyJourneyPage = () => {
       {/* ── 3. PAST JOURNEYS ASYMMETRICAL GRID ── */}
       <section className="px-4 sm:px-8 lg:px-16 max-w-7xl mx-auto">
         <h3 className="font-serif text-3xl sm:text-4xl font-bold text-[#6C2F00] mb-12 border-b border-[#DAC2B6]/30 pb-4">
-          Past Journeys
+          Other Journeys
         </h3>
 
         <div className="grid grid-cols-1 md:grid-cols-12 gap-6 sm:gap-8">
-          {pastTrips.length > 0
-            ? pastTrips.map((trip, idx) => {
-                const isLarge = idx % 3 === 0;
-                const span = isLarge
-                  ? "md:col-span-7 aspect-square"
-                  : "md:col-span-5 aspect-[4/3]";
-                return (
-                  <div
-                    key={trip._id}
-                    onClick={() => navigate(`/trips/${trip._id}`)}
-                    className={`${span} relative rounded overflow-hidden group cursor-pointer bg-[#1C1B1B] shadow-sm`}
-                  >
-                    <img
-                      alt={trip.destination}
-                      className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-                      src={
-                        trip.destinationImageUrl ||
-                        "https://lh3.googleusercontent.com/aida-public/AB6AXuCop9_SUGmoIs8xdYJa5NPHUgJmnmEwh8ERGIz_QNasOM6UHaTVahV3K1wOz6L2u3SROQd2UPS_fZc2TPnz--AyMWSxPG3woCr7fU38exkAkmaezXjYNk2YBb0bxobTclTFcMeHWXppUx_SQlXzc2IEessiDKzephcx0bQRv1USw3ih39tNNKcSoCLdcqwM7m2tea60cEEaxzQhlWEjJQbkRuWRMlgXFeapJ_dr19cRKIzOMkYHwZ_XHQ"
-                      }
-                    />
-                    <div className="absolute inset-0 scrim-bottom opacity-80" />
-                    <div className="absolute bottom-0 left-0 w-full p-8 text-white">
-                      <p className="text-xs font-semibold uppercase tracking-widest opacity-80 mb-2">
-                        {trip.status || "Completed"}
-                      </p>
-                      <h4 className="font-serif text-3xl font-bold">
-                        {trip.destination}
-                      </h4>
-                    </div>
-                  </div>
-                );
-              })
-            : defaultPastJourneys.map((item) => (
+          {pastTrips.length > 0 ? (
+            pastTrips.map((trip, idx) => {
+              const isLarge = idx % 3 === 0;
+              const span = isLarge
+                ? "md:col-span-7 aspect-square"
+                : "md:col-span-5 aspect-[4/3]";
+              return (
                 <div
-                  key={item._id}
-                  onClick={() => setIsCreateModalOpen(true)}
-                  className={`${item.spanClass} relative rounded overflow-hidden group cursor-pointer bg-[#1C1B1B] shadow-sm`}
+                  key={trip._id}
+                  onClick={() => navigate(`/trips/${trip._id}`)}
+                  className={`${span} relative rounded overflow-hidden group cursor-pointer bg-[#1C1B1B] shadow-sm`}
                 >
-                  <img
-                    alt={item.destination}
+                  <PlaceImage
+                    images={trip.images}
+                    alt={trip.destination}
                     className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-                    src={item.imageUrl}
                   />
                   <div className="absolute inset-0 scrim-bottom opacity-80" />
                   <div className="absolute bottom-0 left-0 w-full p-8 text-white">
                     <p className="text-xs font-semibold uppercase tracking-widest opacity-80 mb-2">
-                      {item.dateLabel}
+                      {trip.status || "Completed"}
                     </p>
                     <h4 className="font-serif text-3xl font-bold">
-                      {item.destination}
+                      {trip.destination}
                     </h4>
                   </div>
                 </div>
-              ))}
+              );
+            })
+          ) : (
+            <p className="md:col-span-12 text-sm text-[#54433A]">
+              No other journeys yet.
+            </p>
+          )}
         </div>
       </section>
 

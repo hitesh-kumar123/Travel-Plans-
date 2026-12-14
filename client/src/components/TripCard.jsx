@@ -1,3 +1,4 @@
+import PlaceImage from "./PlaceImage";
 import React from "react";
 import { Link } from "react-router-dom";
 import { Calendar, MapPin, ArrowRight } from "lucide-react";
@@ -14,10 +15,6 @@ export const TripCard = ({ trip }) => {
     images = [],
     description,
   } = trip;
-
-  const fallbackImage =
-    "https://images.unsplash.com/photo-1599661046289-e31897846e41?auto=format&fit=crop&w=800&q=80";
-  const imageSrc = images && images.length > 0 ? images[0] : fallbackImage;
 
   const formatDate = (d) => {
     if (!d) return "";
@@ -48,14 +45,10 @@ export const TripCard = ({ trip }) => {
     <div className="group relative flex flex-col bg-[#FFFFFF] border border-[#E5E2E1] rounded overflow-hidden transition-all duration-300 hover:shadow-lg hover:border-[#DAC2B6]">
       {/* Cover Image */}
       <div className="relative h-56 w-full overflow-hidden bg-[#F0EDED]">
-        <img
-          src={imageSrc}
+        <PlaceImage
+          images={images}
           alt={destination}
           className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
-          onError={(e) => {
-            e.target.onerror = null;
-            e.target.src = fallbackImage;
-          }}
         />
         <div className="absolute inset-0 bg-gradient-to-t from-[#1C1B1B]/70 via-transparent to-transparent opacity-80" />
 

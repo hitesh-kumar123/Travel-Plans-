@@ -10,6 +10,8 @@ const TripSchema = new mongoose.Schema({
     type: String,
     required: true,
   },
+  destinationId: { type: mongoose.Schema.Types.ObjectId, ref: "Destination" },
+  destinationCity: String,
   images: [
     {
       type: String,
