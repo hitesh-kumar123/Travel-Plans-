@@ -19,7 +19,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 18
+          node-version: 22
 
       - name: Install Vercel CLI
         run: npm i -g vercel
@@ -49,3 +49,4 @@ jobs:
             })
         env:
           PREVIEW_URL: ${{ steps.deploy.outputs.preview_url }}
+
