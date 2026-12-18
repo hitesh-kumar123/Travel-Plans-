@@ -127,3 +127,144 @@ h5,
 h6 {
   font-family: "Playfair Display", Georgia, serif;
 }
+
+@layer base {
+  button:not(:disabled),
+  select:not(:disabled) {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid #aa5213;
+    outline-offset: 3px;
+    box-shadow: 0 0 0 3px white;
+  }
+  h1,
+  h2,
+  h3,
+  h4,
+  dd,
+  p {
+    overflow-wrap: anywhere;
+  }
+  body:has(dialog[open]) {
+    overflow: hidden;
+  }
+  input,
+  textarea,
+  select {
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+@layer components {
+  .primary-action {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-primary-container disabled:opacity-50;
+  }
+  .page-button {
+    @apply grid size-11 place-items-center rounded-full text-sm font-semibold hover:bg-surface-container disabled:opacity-35;
+  }
+  .page-button[aria-current] {
+    @apply bg-primary text-white;
+  }
+  .place-board {
+    column-gap: clamp(0.875rem, 2vw, 1.75rem);
+  }
+  .place-tile {
+    margin-bottom: clamp(1.5rem, 3vw, 2.5rem);
+  }
+  .tile-photo {
+    aspect-ratio: 1;
+  }
+  .place-tile:nth-child(4n + 1) .tile-photo {
+    aspect-ratio: 4/3;
+  }
+  .place-tile:is(:nth-child(2), :nth-child(6), :nth-child(7)) .tile-photo {
+    aspect-ratio: 4/5;
+  }
+  @media (min-width: 375px) {
+    .place-board {
+      column-count: 2;
+    }
+  }
+  @media (min-width: 900px) {
+    .place-board {
+      column-count: 3;
+    }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .place-tile:not(:hover, :focus-within) .preview-button {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(-4px);
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.plan-label {
+  @apply text-sm min-w-0 text-on-surface-variant font-semibold;
+}
+.plan-input {
+  @apply block min-w-0 max-w-full w-full min-h-11 mt-1.5 px-3 py-2 rounded-xl border border-outline-variant/80 bg-white text-base text-on-surface font-normal focus:border-primary focus:ring-2 focus:ring-primary/15 outline-none;
+}
+.plan-input[type="date"] {
+  appearance: none;
+}
+.plan-chip {
+  @apply inline-flex items-center justify-center px-3 py-2 min-h-10 rounded-full gap-1.5 border border-outline-variant/70 text-sm font-medium text-on-surface-variant hover:bg-surface-container;
+}
+.plan-chip[aria-pressed="true"] {
+  @apply bg-secondary border-secondary text-white;
+}
+.leaflet-marker-icon.stop-pin {
+  font-size: 14px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  background: #6c2f00;
+  color: white;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  font-weight: bold;
+  box-shadow: 0 3px 8px #0003;
+}
+.plan-print {
+  display: none;
+}
+@media print {
+  body:has(.plan-print) > :not(.plan-print) {
+    display: none !important;
+  }
+  body:has(.plan-print) {
+    background: white;
+  }
+  .plan-print {
+    display: block;
+    color: #181513;
+    font-size: 11pt;
+    overflow-wrap: anywhere;
+  }
+  .plan-print h1 {
+    font-size: 26pt;
+  }
+  .plan-print h2 {
+    font-size: 18pt;
+    margin-top: 18pt;
+    break-after: avoid;
+  }
+  .plan-print article {
+    padding: 7pt 0;
+    border-top: 1px solid #bbb;
+    break-inside: avoid;
+    white-space: pre-wrap;
+  }
+}

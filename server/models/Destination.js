@@ -28,7 +28,15 @@ const destinationSchema = new mongoose.Schema(
     wikipedia: String,
     images: [String],
   },
-  { timestamps: true },
+  {
+    timestamps: true,
+    toJSON: {
+      transform(_doc, place) {
+        if (place.state === "Maharastra") place.state = "Maharashtra";
+        return place;
+      },
+    },
+  },
 );
 
 destinationSchema.pre("validate", function () {

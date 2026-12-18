@@ -1,1 +1,2 @@
-npx lint-staged
+# Split large file lists before Windows reaches its command length limit.
+npx lint-staged --max-arg-length 4000

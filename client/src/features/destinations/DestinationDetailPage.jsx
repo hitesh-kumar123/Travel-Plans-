@@ -1,9 +1,12 @@
+import VisitInfo from "../trips/VisitInfo";
+import AddToTrip from "../trips/AddToTrip";
+import { SaveButton } from "./SavedPlaces";
 import PlaceImage from "../../components/PlaceImage";
 import LoadingState from "../../components/LoadingState";
 import DestinationCard from "../../components/DestinationCard";
 import placePhotos from "../../data/placePhotos.json";
 import React, { useState, useEffect } from "react";
-import { useParams, Link, useNavigate } from "react-router-dom";
+import { useParams, Link, useNavigate, useLocation } from "react-router-dom";
 import { destinationsApi } from "../../services/api/destinationsApi";
 import { useAuth } from "../../context/AuthContext";
 import CreateTripModal from "../trips/CreateTripModal";
@@ -13,6 +16,7 @@ export const DestinationDetailPage = () => {
   const { id } = useParams();
   const { isAuthenticated } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [destination, setDestination] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -65,9 +69,16 @@ export const DestinationDetailPage = () => {
     };
   }, [id]);
 
+  useEffect(() => {
+    if (isAuthenticated && location.state?.planTrip) {
+      setIsPlanModalOpen(true);
+      navigate(location.pathname, { replace: true, state: null });
+    }
+  }, [isAuthenticated, location, navigate]);
+
   const handlePlanClick = () => {
     if (!isAuthenticated) {
-      navigate("/login", { state: { from: `/destinations/${id}` } });
+      navigate("/login", { state: { from: location, planTrip: true } });
     } else {
       setIsPlanModalOpen(true);
     }
@@ -98,20 +109,43 @@ export const DestinationDetailPage = () => {
     images,
   } = destination;
   const photo = placePhotos[images?.[0]];
-  const tagline = [city, state, "India"].filter(Boolean).join(", ");
+  const tagline = [...new Set([city, state, "India"])]
+    .filter(Boolean)
+    .join(", ");
   const facts = [
     [
       "Best time to visit",
       best_time_to_visit === "All" ? "Any time" : best_time_to_visit,
     ],
-    ["Time needed", time_needed_hrs ? time_needed_hrs + " hrs" : null],
     [
-      "Entry fee",
+      "Time needed",
+      time_needed_hrs === 1
+        ? "1 hour"
+        : time_needed_hrs
+          ? time_needed_hrs + " hours"
+          : null,
+    ],
+    [
+      "Listed entry fee",
       entrance_fee_inr == null
         ? null
         : entrance_fee_inr === 0
           ? "Free"
           : "₹" + entrance_fee_inr,
+    ],
+    [
+      "Weekly closure",
+      [
+        "Monday",
+        "Tuesday",
+        "Wednesday",
+        "Thursday",
+        "Friday",
+        "Saturday",
+        "Sunday",
+      ].includes(destination.weekly_off)
+        ? destination.weekly_off
+        : null,
     ],
     ["Type", type],
     ["Significance", significance],
@@ -121,7 +155,7 @@ export const DestinationDetailPage = () => {
   return (
     <div className="bg-[#FCF9F8] text-[#1C1B1B] min-h-screen">
       {/* ── 1. CINEMATIC HERO SECTION ── */}
-      <section className="relative h-[88vh] min-h-[620px] w-full flex items-end pb-20 px-4 sm:px-8 lg:px-16">
+      <section className="relative min-h-[min(72svh,720px)] pt-32 w-full flex items-end pb-10 sm:pb-16 px-4 sm:px-8 lg:px-16">
         <div className="absolute inset-0 z-0 overflow-hidden">
           <PlaceImage
             images={images}
@@ -133,54 +167,69 @@ export const DestinationDetailPage = () => {
           <div className="absolute inset-0 scrim-bottom" />
         </div>
 
-        <div className="relative z-10 w-full max-w-7xl mx-auto text-white space-y-4">
+        <div className="relative z-10 min-w-0 w-full max-w-7xl mx-auto text-white space-y-4">
           <div className="flex items-center space-x-2 text-xs font-semibold uppercase tracking-widest text-[#FFB68C] opacity-90">
             <Link to="/explore" className="hover:underline">
               Explore
             </Link>
             <ChevronRight className="w-3.5 h-3.5" />
             <span>Destinations</span>
-            <ChevronRight className="w-3.5 h-3.5" />
-            <span>{name}</span>
           </div>
 
-          <h1 className="font-serif text-5xl sm:text-7xl lg:text-8xl font-bold leading-tight drop-shadow-sm">
+          <h1 className="font-serif text-[clamp(2rem,7vw,4.5rem)] font-bold leading-[1.14] drop-shadow-sm">
             {name}
           </h1>
           <p className="text-base sm:text-xl text-[#FCF9F8]/90 max-w-2xl font-normal leading-relaxed">
             {tagline}
           </p>
 
-          <div className="pt-4">
+          <div className="pt-4 flex flex-wrap items-center gap-3">
+            <Link
+              to={
+                "/plan?" +
+                new URLSearchParams({
+                  city: destination.city,
+                  place: destination._id,
+                })
+              }
+              className="primary-action"
+            >
+              Plan this trip <ArrowRight size={16} />
+            </Link>
             <button
               type="button"
               onClick={handlePlanClick}
-              className="bg-[#FCF9F8] text-[#1C1B1B] px-8 py-4 text-xs font-semibold uppercase tracking-widest rounded hover:bg-[#F0EDED] hover:-translate-y-0.5 transition-all shadow-md cursor-pointer inline-flex items-center gap-2"
+              className="bg-white/95 rounded-xl text-sm font-semibold text-primary px-4 min-h-11 flex items-center gap-2"
             >
-              <span>Plan This Trip</span>
+              <span>Blank trip</span>
               <ArrowRight className="w-4 h-4" />
             </button>
+            {isAuthenticated && (
+              <AddToTrip key={destination._id} place={destination} />
+            )}
+            <SaveButton place={destination} withText />
           </div>
         </div>
       </section>
 
       {facts.length > 0 && (
-        <section className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-16 py-16">
+        <section className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-16 py-10 sm:py-16">
           <h2 className="font-serif text-3xl sm:text-4xl font-bold mb-8">
             Plan your visit
           </h2>
-          <dl className="grid grid-cols-2 md:grid-cols-3 gap-8">
+          <dl className="grid grid-cols-2 md:grid-cols-3 gap-4 sm:gap-8">
             {facts.map(([label, value]) => (
               <div key={label} className="border-t border-[#DAC2B6] pt-4">
                 <dt className="text-xs uppercase tracking-widest text-[#6C2F00]">
                   {label}
                 </dt>
-                <dd className="font-serif text-xl sm:text-2xl mt-2 capitalize">
-                  {value}
-                </dd>
+                <dd className="font-serif text-xl sm:text-2xl mt-2">{value}</dd>
               </div>
             ))}
           </dl>
+          <div className="mt-5 p-4 rounded-2xl bg-white border border-outline-variant/60">
+            <VisitInfo key={destination._id} place={destination} />
+          </div>
           {photo && (
             <a
               className="inline-block text-xs underline text-[#6C2F00] mt-8"
@@ -222,23 +271,27 @@ export const DestinationDetailPage = () => {
         </section>
       )}
 
-      <section className="bg-[#F6F3F2] py-24 sm:py-32 px-4 sm:px-8 border-t border-[#DAC2B6]/30 text-center">
+      <section className="bg-[#F6F3F2] py-12 sm:py-16 px-4 sm:px-8 border-t border-[#DAC2B6]/30 text-center">
         <div className="max-w-2xl mx-auto space-y-6">
           <h2 className="font-serif text-4xl sm:text-6xl font-bold text-[#1C1B1B]">
-            Ready to make {name} your next journey?
+            Ready to plan your visit?
           </h2>
           <p className="text-base text-[#54433A] leading-relaxed">
             Add {name} to your travel plans.
           </p>
           <div className="pt-2">
-            <button
-              type="button"
-              onClick={handlePlanClick}
-              className="bg-[#1C1B1B] text-white px-10 py-4 text-xs font-semibold uppercase tracking-widest rounded hover:bg-[#6C2F00] transition-colors shadow-md cursor-pointer inline-flex items-center gap-2"
+            <Link
+              to={
+                "/plan?" +
+                new URLSearchParams({
+                  city: destination.city,
+                  place: destination._id,
+                })
+              }
+              className="primary-action"
             >
-              <span>Plan This Trip</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
+              Plan this trip <ArrowRight size={16} />
+            </Link>
           </div>
         </div>
       </section>

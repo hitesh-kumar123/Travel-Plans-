@@ -1,15 +1,7 @@
-import React, {
-  createContext,
-  useContext,
-  useState,
-  useEffect,
-  useCallback,
-} from "react";
+import { useState, useEffect, useCallback } from "react";
+import AuthContext from "./AuthContext";
 import { authApi } from "../services/api/authApi";
 import { getErrorMessage } from "../services/api/client";
-
-const AuthContext = createContext(null);
-
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(() => {
     try {
@@ -67,7 +59,7 @@ export const AuthProvider = ({ children }) => {
 
     try {
       const res = await authApi.getProfile();
-      if (res.data) {
+      if (res.data && currentToken === localStorage.getItem("packgo_token")) {
         setUser((prev) => {
           const updated = {
             ...prev,
@@ -89,6 +81,12 @@ export const AuthProvider = ({ children }) => {
     refreshProfile();
   }, [refreshProfile]);
 
+  const resetPassword = async (token, password) => {
+    const { data } = await authApi.resetPassword(token, { password });
+    if (!data?.token || !data?.user)
+      throw new Error("Could not complete password reset.");
+    setAuthData(data.token, data.user);
+  };
   const login = async (email, password) => {
     const res = await authApi.login({ email, password });
     if (res.data?.token && res.data?.user) {
@@ -133,6 +131,7 @@ export const AuthProvider = ({ children }) => {
         login,
         googleLogin,
         register,
+        resetPassword,
         logout,
         updateUser,
         refreshProfile,
@@ -142,13 +141,3 @@ export const AuthProvider = ({ children }) => {
     </AuthContext.Provider>
   );
 };
-
-export const useAuth = () => {
-  const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error("useAuth must be used within an AuthProvider");
-  }
-  return context;
-};
-
-export default AuthContext;

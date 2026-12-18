@@ -72,8 +72,8 @@ export const HowItWorksPage = () => {
               Turn inspiration into a trip.
             </h2>
             <p className="text-base text-[#54433A] leading-relaxed">
-              Choose your destination, dates, and budget, then create your
-              personalized journey with structured day-by-day itineraries.
+              Choose dates, interests and a budget. Start as a guest, edit the
+              suggested stops, then print your plan or sign in to save it.
             </p>
           </div>
           <div className="w-full md:w-7/12 relative aspect-[4/3] overflow-hidden bg-[#F6F3F2] rounded border border-[#877369]/10 p-3 sm:p-4 image-zoom shadow-sm">
@@ -178,10 +178,10 @@ export const HowItWorksPage = () => {
             <ArrowRight className="w-4 h-4" />
           </Link>
           <Link
-            to="/register"
+            to="/plan"
             className="px-8 py-4 bg-transparent text-[#6C2F00] rounded text-xs font-semibold uppercase tracking-widest border border-[#6C2F00] hover:bg-[#6C2F00]/5 transition-colors duration-300 inline-flex items-center justify-center"
           >
-            Get Started
+            Plan a trip
           </Link>
         </div>
       </section>

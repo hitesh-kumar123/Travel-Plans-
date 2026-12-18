@@ -1,0 +1,16 @@
+{
+  "name": "PackGo Travel Planner",
+  "short_name": "PackGo",
+  "display": "standalone",
+  "start_url": "/plan",
+  "scope": "/",
+  "theme_color": "#6c2f00",
+  "background_color": "#fcf9f8",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

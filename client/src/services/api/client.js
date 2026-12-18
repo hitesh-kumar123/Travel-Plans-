@@ -1,6 +1,14 @@
 import axios from "axios";
 
-const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
+const configured = import.meta.env.VITE_API_URL;
+const localHost = /^(?:localhost|127\.0\.0\.1|\[::1\])$/;
+const API_BASE =
+  import.meta.env.PROD &&
+  (!configured ||
+    (!localHost.test(window.location.hostname) &&
+      localHost.test(new URL(configured, window.location.origin).hostname)))
+    ? "/api"
+    : configured || "http://localhost:5000/api";
 
 const apiClient = axios.create({
   baseURL: API_BASE,
@@ -30,7 +38,7 @@ apiClient.interceptors.response.use(
     if (error.response?.status === 401) {
       // Clear token on authentication expiry
       const token = localStorage.getItem("packgo_token");
-      if (token) {
+      if (token && error.config?.headers?.["x-auth-token"] === token) {
         localStorage.removeItem("packgo_token");
         localStorage.removeItem("packgo_user");
         // Dispatch custom event to notify auth context without hard page reload

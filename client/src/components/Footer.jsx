@@ -1,33 +1,25 @@
+import Brand from "./Brand";
 import React from "react";
 import { Link } from "react-router-dom";
 
 export const Footer = () => {
   return (
-    <footer className="bg-[#1C1B1B] text-[#FCF9F8] pt-16 pb-12 border-t border-[#333130]">
+    <footer className="bg-[#1C1B1B] text-[#FCF9F8] pt-12 pb-9 border-t border-[#333130]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-12 pb-12 border-b border-[#333130]">
+        <div className="grid grid-cols-2 md:grid-cols-12 gap-x-5 gap-y-9 lg:gap-12 pb-12 border-b border-[#333130]">
           {/* Brand Column */}
-          <div className="md:col-span-5 space-y-4">
-            <Link
-              to="/"
-              className="flex items-center space-x-2.5"
-              aria-label="PackGo Home"
-            >
-              <div className="w-8 h-8 rounded bg-[#FCF9F8] text-[#1C1B1B] flex items-center justify-center font-serif text-lg font-bold">
-                P
-              </div>
-              <span className="font-serif text-2xl font-bold tracking-tight text-[#FCF9F8]">
-                PackGo
-              </span>
-            </Link>
+          <div className="col-span-2 md:col-span-5 space-y-4">
+            <Brand />
             <p className="text-sm text-[#E2D4CD] font-sans leading-relaxed max-w-sm">
-              An intentional travel companion celebrating the rich heritage,
-              slow rhythms, and vivid landscapes of India. Discover, plan, and
-              wander with elegance.
+              Explore India, save places you love and plan each day of your
+              trip.
             </p>
-            <div className="text-xs text-[#B8A79E]">
-              Built with reverence for cultural exploration.
-            </div>
+            <Link
+              className="inline-flex text-sm text-[#FFB68C] hover:underline"
+              to="/explore?tab=saved"
+            >
+              Saved places →
+            </Link>
           </div>
 
           {/* Navigation Links */}
@@ -35,7 +27,7 @@ export const Footer = () => {
             <h3 className="text-xs font-semibold uppercase tracking-[0.15em] text-[#FFB68C]">
               Discover
             </h3>
-            <ul className="space-y-2 text-xs text-[#E2D4CD]">
+            <ul className="space-y-3 text-sm text-[#E2D4CD]">
               <li>
                 <Link
                   to="/explore"
@@ -76,7 +68,7 @@ export const Footer = () => {
             <h3 className="text-xs font-semibold uppercase tracking-[0.15em] text-[#FFB68C]">
               Journeys
             </h3>
-            <ul className="space-y-2 text-xs text-[#E2D4CD]">
+            <ul className="space-y-3 text-sm text-[#E2D4CD]">
               <li>
                 <Link
                   to="/my-journey"
@@ -105,14 +97,13 @@ export const Footer = () => {
           </div>
 
           {/* Editorial Note / Philosophy */}
-          <div className="md:col-span-3 space-y-3">
+          <div className="col-span-2 md:col-span-3 space-y-3">
             <h3 className="text-xs font-semibold uppercase tracking-[0.15em] text-[#FFB68C]">
               Slow Travel
             </h3>
-            <p className="text-xs text-[#E2D4CD] leading-relaxed">
-              "To travel is to discover that everyone is wrong about other
-              countries." PackGo invites you to look closer, travel deeper, and
-              respect local communities.
+            <p className="text-sm text-[#E2D4CD] leading-relaxed">
+              Leave time for the unexpected. Walk a little further, ask a local
+              and give each place room to surprise you.
             </p>
           </div>
         </div>

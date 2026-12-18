@@ -12,10 +12,8 @@ import {
   Lock,
   ShieldCheck,
   CheckCircle2,
-  AlertCircle,
   Clock,
   KeyRound,
-  Trash2,
 } from "lucide-react";
 
 export const ProfilePage = () => {
@@ -170,7 +168,7 @@ export const ProfilePage = () => {
     e.preventDefault();
     setOtpError("");
 
-    if (!otpCode || otpCode.length < 4) {
+    if (!/^\d{6}$/.test(otpCode.trim())) {
       setOtpError("Please enter the 6-digit verification code.");
       return;
     }
@@ -220,13 +218,13 @@ export const ProfilePage = () => {
             Profile & Settings
           </h1>
           <p className="text-xs text-[#54433A] mt-1">
-            Update personal identity details and maintain account security.
+            Manage your name, email and password.
           </p>
         </div>
 
         {/* ── 1. PERSONAL INFORMATION CARD ── */}
-        <div className="bg-[#FFFFFF] p-8 sm:p-10 border border-[#DAC2B6] rounded-md shadow-xs space-y-6">
-          <div className="flex items-center justify-between">
+        <div className="bg-[#FFFFFF] p-5 sm:p-8 border border-[#DAC2B6] rounded-2xl shadow-xs space-y-6">
+          <div className="flex flex-wrap gap-3 items-center justify-between">
             <h3 className="font-serif text-2xl font-bold text-[#1C1B1B] flex items-center">
               <User className="w-5 h-5 mr-2.5 text-[#6C2F00]" />
               Personal Information
@@ -242,7 +240,7 @@ export const ProfilePage = () => {
           {nameSuccess && (
             <div className="p-3 bg-[#CDEACE]/50 text-xs text-[#2E4632] rounded flex items-center">
               <CheckCircle2 className="w-4 h-4 mr-2 shrink-0" />
-              Name updated successfully in sanctuary records.
+              Name updated.
             </div>
           )}
 
@@ -268,8 +266,8 @@ export const ProfilePage = () => {
               <label className="block text-xs font-semibold uppercase tracking-[0.1em] text-[#54433A] mb-1">
                 Email Address
               </label>
-              <div className="flex items-center justify-between p-3 bg-[#F6F3F2] border border-[#E5E2E1] rounded text-xs">
-                <span className="font-medium text-[#1C1B1B]">
+              <div className="flex flex-wrap gap-3 items-center justify-between p-3 bg-[#F6F3F2] border border-[#E5E2E1] rounded text-xs">
+                <span className="font-medium text-sm [overflow-wrap:anywhere]">
                   {user?.email}
                 </span>
                 <button
@@ -303,7 +301,7 @@ export const ProfilePage = () => {
         </div>
 
         {/* ── 2. SECURITY & PASSWORD CARD ── */}
-        <div className="bg-[#FFFFFF] p-8 sm:p-10 border border-[#DAC2B6] rounded-md shadow-xs space-y-6">
+        <div className="bg-[#FFFFFF] p-5 sm:p-8 border border-[#DAC2B6] rounded-2xl shadow-xs space-y-6">
           <h3 className="font-serif text-2xl font-bold text-[#1C1B1B] flex items-center">
             <KeyRound className="w-5 h-5 mr-2.5 text-[#6C2F00]" />
             Security & Password
@@ -407,7 +405,7 @@ export const ProfilePage = () => {
                 required
               />
 
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap gap-3 items-center justify-between">
                 <Button
                   type="submit"
                   variant="outline"

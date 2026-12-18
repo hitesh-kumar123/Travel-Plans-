@@ -20,10 +20,10 @@ export const DestinationCard = ({ destination }) => {
   return (
     <Link
       to={`/destinations/${_id}`}
-      className="group relative flex flex-col bg-[#FFFFFF] border border-[#E5E2E1] rounded overflow-hidden transition-all duration-300 hover:shadow-lg hover:border-[#DAC2B6]"
+      className="group relative flex flex-col bg-[#FFFFFF] border border-[#E5E2E1] rounded-2xl overflow-hidden transition-all duration-300 hover:shadow-lg hover:border-[#DAC2B6]"
     >
       {/* Image container with subtle hover zoom */}
-      <div className="relative h-72 w-full overflow-hidden bg-[#F0EDED]">
+      <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#F0EDED]">
         <PlaceImage
           images={images}
           alt={name}
@@ -68,7 +68,7 @@ export const DestinationCard = ({ destination }) => {
       <div className="p-6 flex flex-col flex-1 justify-between bg-[#FFFFFF]">
         <div>
           <div className="flex items-start justify-between">
-            <h3 className="font-serif text-2xl font-bold text-[#1C1B1B] group-hover:text-[#6C2F00] transition-colors leading-tight line-clamp-1">
+            <h3 className="font-serif text-2xl font-bold text-[#1C1B1B] group-hover:text-[#6C2F00] transition-colors leading-tight line-clamp-2">
               {name}
             </h3>
             <ArrowUpRight className="w-5 h-5 text-[#877369] group-hover:text-[#6C2F00] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform shrink-0 ml-2" />
@@ -82,7 +82,7 @@ export const DestinationCard = ({ destination }) => {
           )}
         </div>
 
-        <div className="mt-6 pt-4 border-t border-[#F0EDED] flex items-center justify-between text-xs text-[#54433A]">
+        <div className="mt-6 pt-4 border-t border-[#F0EDED] flex flex-wrap gap-2 items-center justify-between text-xs text-[#54433A]">
           <div>
             <span className="text-[#877369]">Entry: </span>
             <span className="font-semibold text-[#1C1B1B]">
@@ -90,11 +90,11 @@ export const DestinationCard = ({ destination }) => {
                 ? entrance_fee_inr === 0
                   ? "Free"
                   : `₹${entrance_fee_inr}`
-                : "Free / Nominal"}
+                : "Not listed"}
             </span>
           </div>
           <span className="text-xs font-semibold text-[#6C2F00] group-hover:underline">
-            Explore Story →
+            Details →
           </span>
         </div>
       </div>

@@ -6,7 +6,7 @@ export const HomePage = () => {
   return (
     <div className="bg-[#FCF9F8] text-[#1C1B1B] overflow-x-hidden">
       {/* ── 1. HERO SECTION (Udaipur Lake Palace Dawn) ── */}
-      <header className="relative w-full h-[92vh] min-h-[640px] flex items-end pb-20 md:pb-28 px-4 sm:px-8 lg:px-16">
+      <header className="relative w-full min-h-[max(580px,82svh)] pt-28 flex items-end pb-14 md:pb-24 px-4 sm:px-8 lg:px-16">
         <div className="absolute inset-0 z-0">
           <div
             className="w-full h-full bg-cover bg-center bg-no-repeat"
@@ -23,26 +23,26 @@ export const HomePage = () => {
             <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[#FFB68C]">
               UDAIPUR · RAJASTHAN
             </p>
-            <h1 className="font-serif text-4xl sm:text-6xl lg:text-7xl font-bold leading-[1.1] tracking-tight">
+            <h1 className="font-serif text-[clamp(2.55rem,6vw,4.5rem)] font-bold leading-[1.08] tracking-tight text-balance">
               Your next journey starts here.
             </h1>
-            <p className="text-sm sm:text-lg text-[#FCF9F8]/90 max-w-xl font-normal leading-relaxed pt-2">
-              Discover remarkable places across India and turn inspiration into
-              a journey worth remembering.
+            <p className="text-base sm:text-lg text-white max-w-xl font-normal leading-relaxed pt-2">
+              Pick a city, set your budget and build a day-by-day itinerary with
+              places worth visiting across India.
             </p>
 
             <div className="flex flex-col sm:flex-row gap-4 pt-6">
               <Link
-                to="/explore"
-                className="bg-[#FCF9F8] text-[#1C1B1B] px-8 py-4 rounded text-xs font-semibold uppercase tracking-[0.15em] text-center hover:bg-[#F0EDED] hover:-translate-y-0.5 transition-all duration-300 shadow-md"
+                to="/plan"
+                className="bg-[#FCF9F8] text-[#1C1B1B] px-7 py-4 rounded-xl text-sm font-semibold tracking-wide text-center hover:bg-[#F0EDED] hover:-translate-y-0.5 transition-all duration-300 shadow-md"
               >
-                Explore Destinations
+                Plan a trip
               </Link>
               <Link
-                to="/how-it-works"
-                className="bg-transparent border border-white/80 text-white px-8 py-4 rounded text-xs font-semibold uppercase tracking-[0.15em] text-center hover:bg-white/10 hover:-translate-y-0.5 transition-all duration-300"
+                to="/explore"
+                className="bg-transparent border border-white/80 text-white px-7 py-4 rounded-xl text-sm font-semibold tracking-wide text-center hover:bg-white/10 hover:-translate-y-0.5 transition-all duration-300"
               >
-                How It Works
+                Explore destinations
               </Link>
             </div>
           </div>
@@ -51,13 +51,13 @@ export const HomePage = () => {
 
       {/* ── 2. FEATURED DESTINATIONS ASYMMETRICAL EDITORIAL GRID ── */}
       <section
-        className="py-24 sm:py-32 px-4 sm:px-8 lg:px-16 max-w-7xl mx-auto"
+        className="py-14 sm:py-24 px-4 sm:px-8 lg:px-16 max-w-7xl mx-auto"
         id="explore"
       >
-        <div className="mb-14 sm:mb-20 flex flex-col md:flex-row md:items-end justify-between gap-6">
+        <div className="mb-8 sm:mb-12 flex flex-col md:flex-row md:items-end justify-between gap-6">
           <div className="max-w-2xl">
             <span className="text-xs font-semibold uppercase tracking-[0.2em] text-[#6C2F00] block mb-2">
-              Curated Sanctuary Catalogue
+              Featured places
             </span>
             <h2 className="font-serif text-3xl sm:text-5xl font-bold text-[#1C1B1B]">
               Explore India
@@ -79,12 +79,12 @@ export const HomePage = () => {
         </div>
 
         {/* Asymmetrical Grid matching Stitch Screen */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-6 sm:gap-8">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-5 sm:gap-6">
           {/* Dominant Feature: Jaipur (8 Cols) */}
           <Link
-            to="/explore"
+            to="/explore?search=Jaipur"
             aria-label="Explore Jaipur, Rajasthan"
-            className="group md:col-span-8 relative aspect-[16/10] md:aspect-[4/3] overflow-hidden rounded bg-[#F0EDED] image-zoom block shadow-sm"
+            className="group md:col-span-8 relative aspect-[16/10] md:aspect-[4/3] overflow-hidden rounded-2xl bg-[#F0EDED] image-zoom block shadow-sm"
           >
             <img
               src="https://lh3.googleusercontent.com/aida-public/AB6AXuBRfb4CabRzu7syPAlZu64XE7CneZbXnm05FiZikTKYrSJ586U7Zjqc5FYzVA7UlKmkk7CoYy1uN2xvAncqhrTO7gHzYjqWRhuvo2W-difOdohjlAZuXpQe3CT9GOgNrZ5sjTr0wMx1v9fsWIrhKo4h4Hlv5O_GUtOrJtk2sbVwqxeTQPFWSmlA24QbIlQ7rinp2qbfKE2v-CLfoqx4YqZbDz00zYds_6wLO29Av0FPgdyDCatUjWSdrg"
@@ -108,9 +108,9 @@ export const HomePage = () => {
 
           {/* Secondary Story: Kerala (4 Cols) */}
           <Link
-            to="/explore"
+            to="/explore?search=Kerala"
             aria-label="Explore Kerala, South India"
-            className="group md:col-span-4 relative aspect-[4/5] md:aspect-auto md:h-full overflow-hidden rounded bg-[#F0EDED] image-zoom block shadow-sm"
+            className="group md:col-span-4 relative aspect-[4/3] md:aspect-auto md:h-full overflow-hidden rounded-2xl bg-[#F0EDED] image-zoom block shadow-sm"
           >
             <img
               src="https://lh3.googleusercontent.com/aida-public/AB6AXuDmLiP1MI_0kZ4mqRddpYohwseVObNOmBXIomVMBJHHlTkp3huLixkICs6bjDDWkSU8tWe4squdP2XlQZVTK4BZ0CgFCKp2gTxF7W_6I9W0XnpF36dBAS2CSaSnx1G3zaM3YTKQ2UNggESsg259w_wXmrUAgLgo8V23LhyDci9dyf1ddwHnp1RqH7s4yfNQ87TId9BIpE2bqJHPdgmjQyhpK13Kv1e85f4IV_vhbK_4NAkATSJWfJUohg"
@@ -134,9 +134,9 @@ export const HomePage = () => {
 
           {/* Smaller Story 1: Manali (4 Cols) */}
           <Link
-            to="/explore"
+            to="/explore?search=Manali"
             aria-label="Explore Manali, Himachal Pradesh"
-            className="group md:col-span-4 relative aspect-[4/5] overflow-hidden rounded bg-[#F0EDED] image-zoom block shadow-sm"
+            className="group md:col-span-4 relative aspect-[4/5] overflow-hidden rounded-2xl bg-[#F0EDED] image-zoom block shadow-sm"
           >
             <img
               src="https://lh3.googleusercontent.com/aida-public/AB6AXuD89wvqOvWjPYWb1rW_z5hAf4_HERisEb-L-7tiX1n_RMEMO3hjubz5Db8Wv3f3rBAEuPsi3u7BLU7kH4KkeqqE0VA4b5iFa6sy2O_d3cgJ4nhYZGWkSJogx8rpONtV0M37kxuCa9wYpL-biOR7wXOOcJIsQKa9DnJ9q-Uwz--1UqRPcI8A5_1qA8xATZK36xc9cpWBqA5-_VpmtDKzLb0MyYdUOLvyuVGcv--gtT4tdhjXZaaovjJt0Q"
@@ -160,9 +160,9 @@ export const HomePage = () => {
 
           {/* Smaller Story 2: Varanasi (4 Cols) */}
           <Link
-            to="/explore"
+            to="/explore?search=Varanasi"
             aria-label="Explore Varanasi, Uttar Pradesh"
-            className="group md:col-span-4 relative aspect-[4/5] overflow-hidden rounded bg-[#F0EDED] image-zoom block shadow-sm"
+            className="group md:col-span-4 relative aspect-[4/5] overflow-hidden rounded-2xl bg-[#F0EDED] image-zoom block shadow-sm"
           >
             <img
               src="https://lh3.googleusercontent.com/aida-public/AB6AXuAIUJ26Od1PImTs6kEQDwDQOgafSmPqExlb_2AQiqfBwKO0xEgb9GL1Bg_VuOzBEPiZAjoCpuhG9rom8ncgREzWNahiQuzhYltUdTzj4WOts3WxWozt4o3ipY5z04JSMHP0mX_DgHuLr5QIx9SuBSvPGsLaM-Ib27g3rW45Tumef_it2FKa5xbLE-RptWVm-SOQFc841LBzEsEkrwDgL5XVlLc532PERgcbTulos0Kn93hPXzeFh2TXYg"
@@ -186,9 +186,9 @@ export const HomePage = () => {
 
           {/* Smaller Story 3: Goa (4 Cols) */}
           <Link
-            to="/explore"
+            to="/explore?search=Goa"
             aria-label="Explore Goa, West Coast"
-            className="group md:col-span-4 relative aspect-[4/5] overflow-hidden rounded bg-[#F0EDED] image-zoom block shadow-sm"
+            className="group md:col-span-4 relative aspect-[4/5] overflow-hidden rounded-2xl bg-[#F0EDED] image-zoom block shadow-sm"
           >
             <img
               src="https://lh3.googleusercontent.com/aida-public/AB6AXuAmiXfQ14OuWTiO4NrMPZltrKS2oQb-QLu-nt00xw0fammXH5j91_B1SnMRzzqqKnJxNl_ipvkDYxDA7kWdRfEUokmq6TmnZvt8S42GyNF1i5slVRGARrX-IVbrvlF9Mql_qWA1g8SzLicKa39rx2hqf5NH2Ib9hg04pEjwPCxbuprt34zZPSa2cbGxUQMefv3EPOPPdPMbKst_YqBW7rDwpkP7TAjJjZIq6_qy5C3ivTtfHfCk_g7dxA"
@@ -211,7 +211,7 @@ export const HomePage = () => {
       </section>
 
       {/* ── 3. WHY PACKGO (Editorial 3 Pillars) ── */}
-      <section className="bg-[#F6F3F2] py-24 sm:py-32 px-4 sm:px-8 lg:px-16 border-y border-[#DAC2B6]/30">
+      <section className="bg-[#F6F3F2] py-14 sm:py-24 px-4 sm:px-8 lg:px-16 border-y border-[#DAC2B6]/30">
         <div className="max-w-7xl mx-auto text-center">
           <h2 className="font-serif text-3xl sm:text-5xl font-bold text-[#1C1B1B] max-w-3xl mx-auto mb-20">
             Travel planning, without the clutter.
@@ -262,7 +262,7 @@ export const HomePage = () => {
               </h3>
               <p className="text-xs sm:text-sm text-[#3E312A] max-w-xs mx-auto leading-relaxed">
                 Keep your journey, budget records, weather forecasts, and
-                packing checklists together in one sanctuary.
+                packing lists in one place.
               </p>
             </div>
           </div>
@@ -271,7 +271,7 @@ export const HomePage = () => {
 
       {/* ── 4. HOW IT WORKS VISUAL JOURNEY STORIES ── */}
       <section
-        className="py-24 sm:py-32 px-4 sm:px-8 lg:px-16 max-w-7xl mx-auto"
+        className="py-14 sm:py-24 px-4 sm:px-8 lg:px-16 max-w-7xl mx-auto"
         id="how-it-works"
       >
         <div className="text-center max-w-3xl mx-auto mb-20">

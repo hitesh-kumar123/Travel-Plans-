@@ -15,7 +15,7 @@
 
 <img src="assets/new-landing-page.png" alt="PackGo Landing Page" width="100%" />
 
-> **Plan trips. Track expenses. Check weather. Translate languages. Book flights & hotels.**  
+> **Plan trips. Track expenses. Check weather. Translate languages. Find flights & hotels.**
 > All in one beautiful, full-stack travel companion.
 
 <br>
@@ -51,7 +51,7 @@
 
 ## 🌍 Overview
 
-**PackGo** is a production-ready, full-stack travel planning application built with the **MERN** stack (MongoDB, Express.js, React 19, Node.js). It consolidates every tool a traveller needs — itinerary management, expense tracking, real-time weather, live language translation, and flight & hotel search — into a single, polished web application.
+**PackGo** is a travel planner built with MongoDB, Express, React and Node.js. Guests can build a day-by-day plan at `/plan`. Signed-in travellers can save trips, track expenses and invite others to edit stops.
 
 Whether you're planning a weekend getaway or a month-long adventure, PackGo keeps all your travel data organised, secure, and accessible from any device.
 
@@ -86,7 +86,7 @@ Whether you're planning a weekend getaway or a month-long adventure, PackGo keep
 
 - Log expenses by category — `Food` · `Transport` · `Accommodation` · `Activities` · `Shopping`
 - Budget utilization **progress bar** with overspend alerts
-- Category-wise breakdown with **interactive pie charts** (Recharts)
+- Category totals and estimated INR spending for expenses in different currencies
 - **Export expenses to CSV** for offline records
 
 ### 🌤️ Weather Forecast
@@ -103,17 +103,23 @@ Whether you're planning a weekend getaway or a month-long adventure, PackGo keep
 - Common travel phrases quick-select
 - Copy to clipboard with one click
 
-### ✈️ Flight & Hotel Booking
+### ✈️ Flights, stays and transport
 
-- Search flights by origin, destination, and dates
-- Search hotels by location, check-in/check-out, and guests
-- Visual flight timeline with airline info and pricing
-- Hotel cards with ratings, amenities, and booking CTA
-- _(Currently uses mock data — designed for real API integration)_
+- Guest itineraries and saved trips link to Google Flights, IndiGo, Air India, Booking.com, MakeMyTrip, IRCTC and redBus. Google Flights and Booking.com receive search details in the URL when opened. Check all details and prices on the provider’s site.
+- Reservations and payments happen on the provider’s website. Save private booking references in Edit trip. PackGo does not need flight, hotel or payment API credentials.
+
+### Planning with others and travelling offline
+
+- In Share, use Plan together for a revocable editor link. Anyone signed in with the link can change stops. Reload to see saved changes. If another traveller saved first, review their changes before editing again.
+- For offline access, serve the client production build on HTTPS or localhost with SPA fallback to `index.html`. Choose Save offline while connected, then open `/offline` in the same browser. The development server does not install the service worker.
+- Device copies include notes, estimated costs and stops. Use a personal browser. Clearing site storage removes unsynced edits. Sync changes manually when connected. Maps, weather, bookings and live lookups need a network connection.
+- Listed hours link to their sources where available. Travellers can check places and traffic on external maps. OSRM opens a route in a new tab for days with 2–10 mapped stops. Travel times and costs in the planner are estimates.
+- For optional drive times, supply a dedicated TomTom Freemium Orbis Routing key in the server variable `TOMTOM_FREEMIUM_API_KEY`. Keep the account on Freemium without top-ups. A signed-in user must choose Drive time now to trigger a lookup. With no key or when the quota runs out, Maps traffic is still available.
+- Find nearby places using the PackGo catalogue or configure OpenTripMap for additional results.
 
 ### 🔐 Authentication & Security
 
-- **JWT-based** authentication with token auto-refresh
+- **JWT-based** authentication with sign-in on session expiry
 - Secure password hashing with **bcryptjs**
 - Protected routes with middleware guard
 - Profile management and password change
@@ -227,7 +233,7 @@ travel-planner/
 │       │       ├── TripsView.js      # Trip list + create modal
 │       │       ├── TripDetail.js     # Trip detail + expenses
 │       │       ├── ExpensesView.js   # Expense tracker + pie chart
-│       │       ├── BookingView.js    # Flight & hotel search
+│       │       ├── TravelLinks.jsx   # External booking websites
 │       │       ├── WeatherView.js    # Weather forecast
 │       │       ├── TranslatorView.js # Live translator
 │       │       └── ProfileView.js    # Profile & password
@@ -249,7 +255,7 @@ travel-planner/
 │   │   ├── expenseController.js     # Expense CRUD + aggregation
 │   │   ├── weatherController.js     # OpenWeatherMap integration
 │   │   ├── translatorController.js  # Google Translate integration
-│   │   └── bookingController.js     # Flight & hotel (mock)
+│   │   └── bookingController.js     # Places near the destination
 │   ├── models/
 │   │   ├── User.js                  # User schema + password methods
 │   │   ├── Trip.js                  # Trip schema with nested objects
@@ -514,14 +520,15 @@ Base URL: `http://localhost:5000/api`
 | `GET`  | `/destinations/search?q=` | Search destinations by name |  ❌  |
 | `GET`  | `/destinations/:id`       | Get destination by ID       |  ❌  |
 
-### ✈️ Booking
+### Places and traffic
 
-| Method | Endpoint                  | Description              | Auth |
-| ------ | ------------------------- | ------------------------ | :--: |
-| `POST` | `/booking/flights/search` | Search available flights |  ✅  |
-| `POST` | `/booking/hotels/search`  | Search available hotels  |  ✅  |
-| `POST` | `/booking/flights/book`   | Book a flight            |  ✅  |
-| `POST` | `/booking/hotels/book`    | Book a hotel             |  ✅  |
+| Method | Endpoint                 | Description                       | Auth |
+| ------ | ------------------------ | --------------------------------- | :--: |
+| `POST` | `/booking/places/search` | Find nearby attractions           |  ✅  |
+| `GET`  | `/live`                  | Check traffic lookup availability |  ❌  |
+| `POST` | `/live/traffic`          | Check drive time for listed stops |  ✅  |
+
+Legacy flight and hotel searches and booking requests return HTTP 410 in every environment.
 
 ---
 
@@ -617,11 +624,11 @@ Base URL: `http://localhost:5000/api`
 
 ## 🔮 Future Enhancements
 
-- [ ] Real flight & hotel API integration (Amadeus / Skyscanner / RapidAPI)
+- [x] External flight, hotel, train and bus booking links
 - [ ] AI-powered itinerary generation (OpenAI / Gemini)
-- [ ] Social trip sharing with friends and collaborative planning
+- [x] Read-only sharing and separate editor links for itinerary stops
 - [ ] Push notifications & email reminders for upcoming trips
-- [ ] Offline mode with service workers (PWA)
+- [x] Offline trip copies with a service worker and manual sync
 - [ ] Travel insurance integration
 - [ ] Multi-currency expense conversion with live exchange rates
 - [ ] Trip photo gallery with image uploads (Cloudinary)

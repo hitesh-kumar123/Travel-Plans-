@@ -1,29 +1,42 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { tripsApi } from "../../services/api/tripsApi";
 import { destinationsApi } from "../../services/api/destinationsApi";
 import { getErrorMessage } from "../../services/api/client";
-import { MapPin, Calendar, AlertCircle, ArrowRight, X } from "lucide-react";
+import { AlertCircle, ArrowRight, X } from "lucide-react";
+
+// Follow trip date changes only for stays that mirrored the trip dates.
+function stayDate(stay, previous, next) {
+  if (!stay) return next;
+  if (stay.slice(0, 10) !== previous?.slice(0, 10)) return stay;
+  return next + stay.slice(10);
+}
 
 export const CreateTripModal = ({
   isOpen,
   onClose,
+  trip,
   initialDestination = "",
   initialDestinationId,
   onTripCreated,
 }) => {
   const [formData, setFormData] = useState({
-    destination: initialDestination,
-    destinationId: initialDestinationId,
-    startDate: "",
-    endDate: "",
-    budget: "",
-    description: "",
-    status: "planned",
-    accommodationName: "",
-    transportType: "",
+    destination: trip?.destination ?? initialDestination,
+    destinationId: trip?.destinationId ?? initialDestinationId,
+    startDate: trip?.startDate?.slice(0, 10) ?? "",
+    endDate: trip?.endDate?.slice(0, 10) ?? "",
+    budget: trip?.budget ?? "",
+    description: trip?.description ?? "",
+    travellers: trip?.planning?.travellers ?? 1,
+    origin: trip?.planning?.origin || "",
+    status: trip?.status ?? "planned",
+    stayRef: trip?.accommodation?.bookingRef || "",
+    transportRef: trip?.transportation?.bookingRef || "",
+    accommodationName: trip?.accommodation?.name ?? "",
+    transportType: trip?.transportation?.type ?? "",
   });
 
+  const [suggesting, setSuggesting] = useState(false);
   const [autocompleteResults, setAutocompleteResults] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -41,7 +54,7 @@ export const CreateTripModal = ({
 
   useEffect(() => {
     const q = formData.destination.trim();
-    if (formData.destinationId || q.length < 2) {
+    if (!suggesting || formData.destinationId || q.length < 2) {
       setAutocompleteResults([]);
       return;
     }
@@ -62,11 +75,21 @@ export const CreateTripModal = ({
       active = false;
       clearTimeout(timer);
     };
-  }, [formData.destination, formData.destinationId]);
+  }, [suggesting, formData.destination, formData.destinationId]);
 
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!isOpen) return;
+    const dialog = ref.current;
+    dialog.showModal();
+    return () => dialog.close();
+  }, [isOpen]);
   if (!isOpen) return null;
 
-  const todayStr = new Date().toISOString().split("T")[0];
+  const todayStr =
+    trip || formData.status !== "planned"
+      ? undefined
+      : new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -97,22 +120,52 @@ export const CreateTripModal = ({
       status: formData.status,
     };
 
-    if (formData.accommodationName) {
+    if (trip?.planning)
+      payload.planning = {
+        ...trip.planning,
+        travellers: Number(formData.travellers),
+        origin: formData.origin.trim(),
+      };
+    if (
+      formData.accommodationName ||
+      trip?.accommodation?.name ||
+      formData.stayRef ||
+      trip?.accommodation?.bookingRef
+    ) {
       payload.accommodation = {
-        name: formData.accommodationName,
-        checkIn: formData.startDate,
-        checkOut: formData.endDate,
+        ...trip?.accommodation,
+        name: formData.accommodationName.trim(),
+        bookingRef: formData.stayRef.trim(),
+        checkIn: stayDate(
+          trip?.accommodation?.checkIn,
+          trip?.startDate,
+          formData.startDate,
+        ),
+        checkOut: stayDate(
+          trip?.accommodation?.checkOut,
+          trip?.endDate,
+          formData.endDate,
+        ),
       };
     }
 
-    if (formData.transportType) {
+    if (
+      formData.transportType ||
+      trip?.transportation?.type ||
+      formData.transportRef ||
+      trip?.transportation?.bookingRef
+    ) {
       payload.transportation = {
-        type: formData.transportType,
+        ...trip?.transportation,
+        type: formData.transportType.trim(),
+        bookingRef: formData.transportRef.trim(),
       };
     }
 
     try {
-      const res = await tripsApi.create(payload);
+      const res = trip
+        ? await tripsApi.update(trip._id, payload)
+        : await tripsApi.create(payload);
       onClose();
       if (onTripCreated) {
         onTripCreated(res.data);
@@ -120,11 +173,9 @@ export const CreateTripModal = ({
         navigate(`/trips/${res.data._id}`);
       }
     } catch (err) {
+      ref.current?.scrollTo(0, 0);
       setError(
-        getErrorMessage(
-          err,
-          "Failed to create trip. Please check your inputs.",
-        ),
+        getErrorMessage(err, "Failed to save trip. Please check your inputs."),
       );
     } finally {
       setLoading(false);
@@ -132,68 +183,83 @@ export const CreateTripModal = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-      <div className="relative w-full max-w-2xl bg-[#FCF9F8] border border-[#DAC2B6] rounded p-8 sm:p-12 shadow-2xl overflow-y-auto max-h-[90vh]">
+    <dialog
+      ref={ref}
+      onCancel={onClose}
+      aria-label={trip ? "Edit trip" : "Create trip"}
+      className="fixed m-auto w-[92vw] max-w-2xl max-h-[90dvh] rounded-2xl bg-surface shadow-xl backdrop:bg-black/60 backdrop:backdrop-blur-sm"
+    >
+      <div className="relative p-5 sm:p-8">
         {/* Close button */}
         <button
           type="button"
           onClick={onClose}
-          className="absolute top-6 right-6 text-[#877369] hover:text-[#1C1B1B] transition-colors p-2"
+          className="absolute top-2 right-2 text-[#877369] hover:text-[#1C1B1B] transition-colors p-2"
           aria-label="Close Modal"
         >
           <X className="w-5 h-5" />
         </button>
 
         {/* Modal Header */}
-        <div className="mb-8 space-y-2">
-          <span className="text-xs font-semibold uppercase tracking-[0.2em] text-[#6C2F00]">
-            NEW JOURNEY BUILDER
-          </span>
-          <h2 className="font-serif text-3xl sm:text-4xl font-bold text-[#1C1B1B]">
-            Create your journey
+        <div className="pr-6 mb-6 space-y-2">
+          <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#1C1B1B]">
+            {trip ? "Edit your trip" : "Create your journey"}
           </h2>
           <p className="text-sm text-[#54433A]">
-            Define dates, budget, and destination for your next expedition.
+            Choose a place, travel dates and a budget.
           </p>
         </div>
 
         {error && (
-          <div className="mb-6 p-4 rounded bg-[#FFDAD6]/60 border border-[#BA1A1A]/30 flex items-start gap-3 text-xs text-[#BA1A1A]">
+          <div
+            role="alert"
+            className="mb-6 p-4 rounded bg-[#FFDAD6]/60 border border-[#BA1A1A]/30 flex items-start gap-3 text-xs text-[#BA1A1A]"
+          >
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
             <span>{error}</span>
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-8">
+        <form onSubmit={handleSubmit} className="space-y-5">
           {/* Destination */}
-          <div className="relative">
+          <div
+            className="relative"
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget))
+                setSuggesting(false);
+            }}
+          >
             <label
-              className="block text-xs font-semibold uppercase tracking-wider text-[#877369] mb-1"
+              className="block text-sm font-medium text-on-surface-variant mb-1"
               htmlFor="trip-destination"
             >
-              Destination City or Region *
+              Destination *
             </label>
             <input
               id="trip-destination"
               type="text"
               required
               value={formData.destination}
-              onChange={(e) =>
+              autoComplete="off"
+              onChange={(e) => {
+                setSuggesting(true);
+                setAutocompleteResults([]);
                 setFormData({
                   ...formData,
                   destination: e.target.value,
                   destinationId: undefined,
-                })
-              }
-              placeholder="e.g. Udaipur, Jaipur, Kerala, Varanasi"
-              className="w-full bg-transparent border-0 border-b border-[#DAC2B6] py-3 text-base text-[#1C1B1B] placeholder-[#877369]/50 focus:ring-0 focus:border-[#6C2F00] transition-colors"
+                });
+              }}
+              placeholder="e.g. Hawa Mahal or Jaipur"
+              className="w-full bg-transparent border-0 border-b border-[#DAC2B6] py-3 text-base text-[#1C1B1B] placeholder-[#76665d] focus:ring-0 focus:border-[#6C2F00] transition-colors"
             />
 
-            {autocompleteResults.length > 0 && (
+            {suggesting && autocompleteResults.length > 0 && (
               <div className="absolute top-full left-0 right-0 z-30 mt-1 bg-[#FFFFFF] border border-[#DAC2B6] rounded shadow-lg max-h-48 overflow-y-auto">
                 {autocompleteResults.map((item) => (
                   <button
                     key={item._id}
+                    onMouseDown={(event) => event.preventDefault()}
                     type="button"
                     onClick={() => {
                       setFormData({
@@ -201,7 +267,7 @@ export const CreateTripModal = ({
                         destination: item.name,
                         destinationId: item._id,
                       });
-                      setAutocompleteResults([]);
+                      setSuggesting(false);
                     }}
                     className="w-full text-left px-4 py-3 text-xs hover:bg-[#F6F3F2] flex items-center justify-between border-b border-[#F0EDED] last:border-0"
                   >
@@ -218,10 +284,10 @@ export const CreateTripModal = ({
           </div>
 
           {/* Dates */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
             <div>
               <label
-                className="block text-xs font-semibold uppercase tracking-wider text-[#877369] mb-1"
+                className="block text-sm font-medium text-on-surface-variant mb-1"
                 htmlFor="trip-start-date"
               >
                 Start Date *
@@ -241,7 +307,7 @@ export const CreateTripModal = ({
 
             <div>
               <label
-                className="block text-xs font-semibold uppercase tracking-wider text-[#877369] mb-1"
+                className="block text-sm font-medium text-on-surface-variant mb-1"
                 htmlFor="trip-end-date"
               >
                 End Date *
@@ -260,11 +326,40 @@ export const CreateTripModal = ({
             </div>
           </div>
 
+          {trip?.planning && (
+            <div className="grid sm:grid-cols-2 gap-4">
+              <label className="plan-label">
+                Travellers
+                <input
+                  className="plan-input"
+                  type="number"
+                  min="1"
+                  max="50"
+                  required
+                  value={formData.travellers}
+                  onChange={(e) =>
+                    setFormData({ ...formData, travellers: e.target.value })
+                  }
+                />
+              </label>
+              <label className="plan-label">
+                Starting from
+                <input
+                  className="plan-input"
+                  maxLength={100}
+                  value={formData.origin}
+                  onChange={(e) =>
+                    setFormData({ ...formData, origin: e.target.value })
+                  }
+                />
+              </label>
+            </div>
+          )}
           {/* Budget & Status */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
             <div>
               <label
-                className="block text-xs font-semibold uppercase tracking-wider text-[#877369] mb-1"
+                className="block text-sm font-medium text-on-surface-variant mb-1"
                 htmlFor="trip-budget"
               >
                 Target Budget (INR)
@@ -278,13 +373,13 @@ export const CreateTripModal = ({
                   setFormData({ ...formData, budget: e.target.value })
                 }
                 placeholder="e.g. 25000"
-                className="w-full bg-transparent border-0 border-b border-[#DAC2B6] py-3 text-base text-[#1C1B1B] placeholder-[#877369]/50 focus:ring-0 focus:border-[#6C2F00] transition-colors"
+                className="w-full bg-transparent border-0 border-b border-[#DAC2B6] py-3 text-base text-[#1C1B1B] placeholder-[#76665d] focus:ring-0 focus:border-[#6C2F00] transition-colors"
               />
             </div>
 
             <div>
               <label
-                className="block text-xs font-semibold uppercase tracking-wider text-[#877369] mb-1"
+                className="block text-sm font-medium text-on-surface-variant mb-1"
                 htmlFor="trip-status"
               >
                 Journey Status
@@ -304,13 +399,40 @@ export const CreateTripModal = ({
             </div>
           </div>
 
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+            {[
+              ["accommodationName", "Stay", "Hotel or homestay"],
+              ["transportType", "Transport", "Train, car or flight"],
+              ["stayRef", "Stay reference (private)", "Hotel booking number"],
+              [
+                "transportRef",
+                "Transport reference (private)",
+                "Flight or train booking number",
+              ],
+            ].map(([key, label, hint]) => (
+              <label
+                key={key}
+                className="text-sm font-medium text-on-surface-variant"
+              >
+                {label}
+                <input
+                  className="block w-full mt-1 py-3 border-b border-outline-variant text-base font-normal"
+                  placeholder={hint}
+                  value={formData[key]}
+                  onChange={(e) =>
+                    setFormData({ ...formData, [key]: e.target.value })
+                  }
+                />
+              </label>
+            ))}
+          </div>
           {/* Notes */}
           <div>
             <label
-              className="block text-xs font-semibold uppercase tracking-wider text-[#877369] mb-1"
+              className="block text-sm font-medium text-on-surface-variant mb-1"
               htmlFor="trip-notes"
             >
-              Trip Vision & Notes
+              Notes
             </label>
             <textarea
               id="trip-notes"
@@ -320,31 +442,37 @@ export const CreateTripModal = ({
                 setFormData({ ...formData, description: e.target.value })
               }
               placeholder="Notes about travel companions, preferred pace, must-see places..."
-              className="w-full bg-transparent border-0 border-b border-[#DAC2B6] py-3 text-base text-[#1C1B1B] placeholder-[#877369]/50 focus:ring-0 focus:border-[#6C2F00] transition-colors resize-none"
+              className="w-full bg-transparent border-0 border-b border-[#DAC2B6] py-3 text-base text-[#1C1B1B] placeholder-[#76665d] focus:ring-0 focus:border-[#6C2F00] transition-colors resize-none"
             />
           </div>
 
           {/* Action Buttons */}
-          <div className="pt-4 flex items-center justify-end gap-4">
+          <div className="pt-2 flex flex-wrap-reverse items-center justify-end gap-2">
             <button
               type="button"
               onClick={onClose}
-              className="px-6 py-3 border border-[#DAC2B6] text-[#54433A] rounded text-xs font-semibold uppercase tracking-wider hover:bg-[#F6F3F2] transition-colors"
+              className="px-3 min-h-11 rounded-xl text-sm font-medium hover:bg-surface-container"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={loading}
-              className="bg-[#6C2F00] text-white px-8 py-3.5 rounded text-xs font-semibold uppercase tracking-widest hover:bg-[#8B4513] transition-colors shadow-sm inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
+              className="primary-action px-3"
             >
-              <span>{loading ? "Creating..." : "Create Journey"}</span>
+              <span>
+                {loading
+                  ? "Saving..."
+                  : trip
+                    ? "Save changes"
+                    : "Create Journey"}
+              </span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </div>
         </form>
       </div>
-    </div>
+    </dialog>
   );
 };
 

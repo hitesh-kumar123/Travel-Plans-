@@ -1,6 +1,6 @@
 import React, { useState } from "react";
-import { useParams, Link, useNavigate } from "react-router-dom";
-import { authApi } from "../../services/api/authApi";
+import { useParams, useNavigate } from "react-router-dom";
+
 import { useAuth } from "../../context/AuthContext";
 import { getErrorMessage } from "../../services/api/client";
 import { CheckCircle, AlertCircle, ArrowRight } from "lucide-react";
@@ -12,7 +12,7 @@ export const ResetPasswordPage = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
-  const { refreshProfile } = useAuth();
+  const { resetPassword } = useAuth();
   const navigate = useNavigate();
 
   const validatePassword = (pass) => {
@@ -42,14 +42,7 @@ export const ResetPasswordPage = () => {
 
     setLoading(true);
     try {
-      const res = await authApi.resetPassword(token, { password });
-      if (res.data?.token) {
-        localStorage.setItem("packgo_token", res.data.token);
-        if (res.data.user) {
-          localStorage.setItem("packgo_user", JSON.stringify(res.data.user));
-        }
-        await refreshProfile();
-      }
+      await resetPassword(token, password);
       setSuccess(true);
     } catch (err) {
       setError(
@@ -115,7 +108,7 @@ export const ResetPasswordPage = () => {
             <form onSubmit={handleSubmit} className="space-y-6 pt-2">
               <div>
                 <label
-                  className="block text-xs font-semibold uppercase tracking-wider text-[#877369] mb-1"
+                  className="block text-sm font-medium text-on-surface-variant mb-1"
                   htmlFor="new-password"
                 >
                   New Password
@@ -127,7 +120,7 @@ export const ResetPasswordPage = () => {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full bg-transparent border-0 border-b border-[#DAC2B6] py-3 text-base text-[#1C1B1B] placeholder-[#877369]/50 focus:ring-0 focus:border-[#6C2F00] transition-colors"
+                  className="w-full bg-transparent border-0 border-b border-[#DAC2B6] py-3 text-base text-[#1C1B1B] placeholder-[#76665d] focus:ring-0 focus:border-[#6C2F00] transition-colors"
                 />
                 <p className="text-[11px] text-[#877369] mt-1">
                   Min 8 chars with uppercase, lowercase, number & special symbol
@@ -136,7 +129,7 @@ export const ResetPasswordPage = () => {
 
               <div>
                 <label
-                  className="block text-xs font-semibold uppercase tracking-wider text-[#877369] mb-1"
+                  className="block text-sm font-medium text-on-surface-variant mb-1"
                   htmlFor="confirm-password"
                 >
                   Confirm Password
@@ -148,14 +141,14 @@ export const ResetPasswordPage = () => {
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full bg-transparent border-0 border-b border-[#DAC2B6] py-3 text-base text-[#1C1B1B] placeholder-[#877369]/50 focus:ring-0 focus:border-[#6C2F00] transition-colors"
+                  className="w-full bg-transparent border-0 border-b border-[#DAC2B6] py-3 text-base text-[#1C1B1B] placeholder-[#76665d] focus:ring-0 focus:border-[#6C2F00] transition-colors"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full bg-[#6C2F00] text-white text-xs font-semibold uppercase tracking-widest py-4 px-8 rounded flex items-center justify-center gap-2 hover:bg-[#8B4513] transition-colors duration-300 shadow-sm disabled:opacity-50 cursor-pointer"
+                className="primary-action w-full mt-2"
               >
                 <span>{loading ? "Updating..." : "Update Password"}</span>
                 <ArrowRight className="w-4 h-4" />

@@ -157,14 +157,9 @@ exports.verifyEmail = async (req, res, next) => {
       .update(req.params.token)
       .digest("hex");
 
-    console.log("Received Token:", req.params.token);
-    console.log("Hashed Token:", token);
-
-    const allUsers = await User.find({}, "email emailVerificationToken");
-    console.log(allUsers);
     const user = await User.findOne({
       emailVerificationToken: token,
-      emailVerificationExpire: { $gt: Date.now() },
+      emailVerificationExpire: require("mongoose").trusted({ $gt: Date.now() }),
     });
 
     if (!user) {
@@ -224,9 +219,7 @@ exports.googleAuth = async (req, res) => {
       token,
       user: { id: user.id, name: user.name, email: user.email },
     });
-  } catch (e) {
-    console.log(e);
-
+  } catch {
     return res.status(500).json({
       Sucess: false,
       Message: "Google Authentication failed",
@@ -283,6 +276,15 @@ exports.updateProfile = async (req, res, next) => {
 exports.changePassword = async (req, res, next) => {
   try {
     const { currentPassword, newPassword } = req.body;
+    if (
+      typeof currentPassword !== "string" ||
+      !currentPassword ||
+      typeof newPassword !== "string" ||
+      !newPassword
+    )
+      return res
+        .status(400)
+        .json({ msg: "Enter your current and new password." });
     const user = await User.findById(req.user.id).select("+password");
     let isMatch;
     try {
@@ -327,12 +329,15 @@ exports.forgotPassword = async (req, res, next) => {
     const resetToken = user.getResetPasswordToken();
     await user.save({ validateBeforeSave: false });
 
-    // Determine frontend URL (from env or request origin or fallback to live deployed URL)
-    const frontendUrl =
-      process.env.FRONTEND_URL ||
-      (req.headers.origin && req.headers.origin.startsWith("http")
-        ? req.headers.origin
-        : "https://travel-plans-phi.vercel.app");
+    const origins = [process.env.FRONTEND_URL, process.env.FRONTEND_URLS]
+      .filter(Boolean)
+      .join(",")
+      .split(",")
+      .map((x) => x.trim().replace(/\/$/, ""))
+      .filter(Boolean);
+    const frontendUrl = origins.includes(req.headers.origin)
+      ? req.headers.origin
+      : origins[0] || "http://localhost:5173";
     const resetUrl = `${frontendUrl}/reset-password/${resetToken}`;
 
     const message = `You are receiving this email because you (or someone else) has requested the reset of a password. Please visit the following link to reset your password:\n\n${resetUrl}\n\nThis link will expire in 10 minutes.`;
@@ -432,9 +437,11 @@ exports.resetPassword = async (req, res, next) => {
 // Request Email Change OTP
 exports.requestEmailChange = async (req, res, next) => {
   try {
-    const { email } = req.body;
-
-    if (typeof email !== "string" || !email) {
+    const email =
+      typeof req.body.email === "string"
+        ? req.body.email.trim().toLowerCase()
+        : "";
+    if (!/^[a-z0-9][a-z0-9._%+-]*@[a-z0-9.-]+\.[a-z]{2,}$/.test(email)) {
       return res
         .status(400)
         .json({ msg: "Please provide the new email address." });
@@ -489,7 +496,11 @@ exports.requestEmailChange = async (req, res, next) => {
     }
 
     // Increment attempts
-    const newAttempts = currentUser.otpResendAttempts + 1;
+    const newAttempts =
+      currentUser.otpLastResent &&
+      now - currentUser.otpLastResent.getTime() < 86400000
+        ? currentUser.otpResendAttempts + 1
+        : 1;
     if (newAttempts > 5) {
       const blockedTime = new Date(now + 24 * 60 * 60 * 1000);
       currentUser.otpBlockedUntil = blockedTime;
@@ -503,15 +514,13 @@ exports.requestEmailChange = async (req, res, next) => {
     }
 
     // Generate new OTP
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const otp = crypto.randomInt(100000, 1000000).toString();
 
     currentUser.otp = otp;
     currentUser.otpExpire = new Date(now + 5 * 60 * 1000); // 5 minutes
     currentUser.otpResendAttempts = newAttempts;
     currentUser.otpLastResent = new Date();
     currentUser.tempEmail = email;
-    await currentUser.save();
-
     // Send Email
     try {
       await sendEmail({
@@ -524,6 +533,7 @@ exports.requestEmailChange = async (req, res, next) => {
           `Your 6-digit verification code to update your email to <strong>${email}</strong> is:`,
         ),
       });
+      await currentUser.save();
     } catch (emailErr) {
       console.error(
         "[authController] Email change OTP dispatch failed:",
@@ -664,6 +674,4 @@ exports.getEmailChangeStatus = async (req, res, next) => {
   } catch (err) {
     next(err);
   }
-
-  console.log(typeof exports.verifyEmail);
 };

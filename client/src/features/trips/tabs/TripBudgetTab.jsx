@@ -1,4 +1,9 @@
-import React, { useState, useEffect } from "react";
+import {
+  calculateSpend,
+  fetchRates,
+  expensesCsv,
+} from "../../../services/tripBudget";
+import React, { useState, useEffect, useCallback } from "react";
 import { expensesApi } from "../../../services/api/expensesApi";
 import { getErrorMessage } from "../../../services/api/client";
 import Button from "../../../components/Button";
@@ -8,33 +13,48 @@ import Badge from "../../../components/Badge";
 import LoadingState from "../../../components/LoadingState";
 import EmptyState from "../../../components/EmptyState";
 import {
+  Download,
+  Pencil,
   DollarSign,
   Plus,
   Trash2,
   PieChart,
-  Calendar,
-  AlertCircle,
-  TrendingUp,
 } from "lucide-react";
 
 export const TripBudgetTab = ({ trip }) => {
   const [expenses, setExpenses] = useState([]);
   const [summary, setSummary] = useState([]);
+  const [exchange, setExchange] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isExpenseModalOpen, setIsExpenseModalOpen] = useState(false);
   const [formLoading, setFormLoading] = useState(false);
   const [formError, setFormError] = useState("");
 
-  const [formData, setFormData] = useState({
-    amount: "",
-    currency: "INR",
-    category: "Food",
-    description: "",
-    date: trip.startDate
-      ? trip.startDate.split("T")[0]
-      : new Date().toISOString().split("T")[0],
-  });
+  const [editingId, setEditingId] = useState(null);
+  const [formData, setFormData] = useState({});
+  function openExpense(expense) {
+    setFormError("");
+    setEditingId(expense?._id ?? null);
+    setFormData({
+      amount: expense?.amount ?? "",
+      currency: expense?.currency || "INR",
+      category: expense?.category || "Food",
+      description: expense?.description || "",
+      date: (expense?.date || trip.startDate)?.slice(0, 10) || "",
+    });
+    setIsExpenseModalOpen(true);
+  }
+  function exportExpenses() {
+    const url = URL.createObjectURL(
+      new Blob([expensesCsv(expenses)], { type: "text/csv;charset=utf-8" }),
+    );
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "expenses-" + trip._id + ".csv";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
 
   const categories = [
     "Accommodation",
@@ -45,15 +65,28 @@ export const TripBudgetTab = ({ trip }) => {
     "Other",
   ];
 
-  const fetchExpensesData = async () => {
+  const fetchExpensesData = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       const [expRes, sumRes] = await Promise.all([
-        expensesApi.getByTrip(trip._id),
+        expensesApi.getByTrip(trip._id, { page: 1, limit: 100 }),
         expensesApi.getSummary(trip._id),
       ]);
-      setExpenses(expRes.data?.data || expRes.data || []);
+      const all = [...(expRes.data?.data || expRes.data || [])];
+      for (let page = 2; page <= expRes.data.pagination?.totalPages; page++) {
+        const result = await expensesApi.getByTrip(trip._id, {
+          page,
+          limit: 100,
+        });
+        all.push(...result.data.data);
+      }
+      setExpenses(all);
+      if (sumRes.data.some((item) => item.currency && item.currency !== "INR"))
+        setExchange(
+          await fetchRates("INR", AbortSignal.timeout(7500)).catch(() => null),
+        );
+      else setExchange(null);
       setSummary(sumRes.data || []);
     } catch (err) {
       console.error("Failed to load expenses:", err);
@@ -61,13 +94,13 @@ export const TripBudgetTab = ({ trip }) => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [trip._id]);
 
   useEffect(() => {
     if (trip._id) fetchExpensesData();
-  }, [trip._id]);
+  }, [trip._id, fetchExpensesData]);
 
-  const handleAddExpense = async (e) => {
+  const handleSaveExpense = async (e) => {
     e.preventDefault();
     setFormError("");
 
@@ -79,24 +112,16 @@ export const TripBudgetTab = ({ trip }) => {
 
     setFormLoading(true);
     try {
-      await expensesApi.create({
-        trip: trip._id,
+      const data = {
         amount: parsedAmount,
         currency: formData.currency,
         category: formData.category,
         description: formData.description.trim(),
         date: formData.date,
-      });
-      setIsAddModalOpen(false);
-      setFormData({
-        amount: "",
-        currency: "INR",
-        category: "Food",
-        description: "",
-        date: trip.startDate
-          ? trip.startDate.split("T")[0]
-          : new Date().toISOString().split("T")[0],
-      });
+      };
+      if (editingId) await expensesApi.update(editingId, data);
+      else await expensesApi.create({ ...data, trip: trip._id });
+      setIsExpenseModalOpen(false);
       await fetchExpensesData();
     } catch (err) {
       setFormError(getErrorMessage(err, "Failed to record expense."));
@@ -106,28 +131,46 @@ export const TripBudgetTab = ({ trip }) => {
   };
 
   const handleDeleteExpense = async (id) => {
+    if (!window.confirm("Delete this expense?")) return;
     try {
       await expensesApi.delete(id);
       await fetchExpensesData();
     } catch (err) {
-      console.error("Failed to delete expense:", err);
+      setError(getErrorMessage(err, "Could not remove this expense."));
     }
   };
 
   // Calculate totals
-  const totalSpent = expenses.reduce(
-    (sum, item) => sum + (Number(item.amount) || 0),
-    0,
-  );
+  const { totalSpent, missing } = calculateSpend(summary, exchange?.rates);
   const plannedBudget = Number(trip.budget) || 0;
-  const budgetRemaining = plannedBudget - totalSpent;
+  const budgetRemaining = Math.round((plannedBudget - totalSpent) * 100) / 100;
   const percentUsed =
-    plannedBudget > 0
-      ? Math.min(100, Math.round((totalSpent / plannedBudget) * 100))
-      : 0;
+    plannedBudget > 0 ? Math.round((totalSpent / plannedBudget) * 100) : 0;
 
+  if (error)
+    return (
+      <div role="alert" className="py-8 text-center">
+        <p className="mb-4">{error}</p>
+        <Button onClick={fetchExpensesData}>Try again</Button>
+      </div>
+    );
   return (
     <div className="space-y-10">
+      {missing.length > 0 && (
+        <p role="alert" className="text-sm text-error">
+          Rates unavailable for {missing.join(", ")}. Totals exclude these
+          expenses.{" "}
+          <button className="underline" onClick={fetchExpensesData}>
+            Retry
+          </button>
+        </p>
+      )}
+      {exchange && (
+        <p className="text-sm text-on-surface-variant">
+          Totals are estimated in INR with Frankfurter rates from{" "}
+          {exchange.date}. Individual expenses keep their original currency.
+        </p>
+      )}
       {/* Budget Summary Metrics */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
         <div className="bg-[#FFFFFF] p-6 border border-[#E5E2E1] rounded shadow-xs">
@@ -137,12 +180,12 @@ export const TripBudgetTab = ({ trip }) => {
           <p className="font-serif text-2xl font-bold text-[#1C1B1B] mt-1">
             ₹{plannedBudget.toLocaleString("en-IN")}
           </p>
-          <p className="text-[11px] text-[#54433A] mt-1">Target allocated</p>
+          <p className="text-[11px] text-[#54433A] mt-1">INR</p>
         </div>
 
         <div className="bg-[#FFFFFF] p-6 border border-[#E5E2E1] rounded shadow-xs">
           <span className="text-xs font-semibold uppercase text-[#6C2F00]">
-            Total Expended
+            Total spent
           </span>
           <p className="font-serif text-2xl font-bold text-[#6C2F00] mt-1">
             ₹{totalSpent.toLocaleString("en-IN")}
@@ -156,25 +199,31 @@ export const TripBudgetTab = ({ trip }) => {
             />
           </div>
           <p className="text-[11px] text-[#54433A] mt-1.5">
-            {percentUsed}% of budget utilized
+            {plannedBudget > 0
+              ? percentUsed + "% of budget used"
+              : "No budget set"}
           </p>
         </div>
 
         <div className="bg-[#FFFFFF] p-6 border border-[#E5E2E1] rounded shadow-xs">
           <span className="text-xs font-semibold uppercase text-[#877369]">
-            Remaining Sanctuary Balance
+            Remaining budget
           </span>
           <p
             className={`font-serif text-2xl font-bold mt-1 ${
               budgetRemaining < 0 ? "text-[#BA1A1A]" : "text-[#2E4632]"
             }`}
           >
-            ₹{budgetRemaining.toLocaleString("en-IN")}
+            {plannedBudget
+              ? "₹" + budgetRemaining.toLocaleString("en-IN")
+              : "—"}
           </p>
           <p className="text-[11px] text-[#54433A] mt-1">
-            {budgetRemaining < 0
-              ? "Exceeded target budget"
-              : "Within safety buffer"}
+            {!plannedBudget
+              ? "Set a budget in Edit"
+              : budgetRemaining < 0
+                ? "Exceeded target budget"
+                : "Within budget"}
           </p>
         </div>
       </div>
@@ -197,10 +246,11 @@ export const TripBudgetTab = ({ trip }) => {
                   {item.category}
                 </span>
                 <span className="font-serif text-lg font-bold text-[#1C1B1B] mt-1">
-                  ₹{(item.totalAmount || 0).toLocaleString("en-IN")}
+                  {item.currency || "INR"}{" "}
+                  {(item.totalAmount || 0).toLocaleString("en-IN")}
                 </span>
                 <span className="text-[10px] text-[#54433A] mt-0.5">
-                  {item.count} entry{item.count === 1 ? "" : "ies"}
+                  {item.count} {item.count === 1 ? "entry" : "entries"}
                 </span>
               </div>
             ))}
@@ -216,25 +266,64 @@ export const TripBudgetTab = ({ trip }) => {
               Expense Log
             </h3>
             <p className="text-xs text-[#54433A]">
-              Itemized entries recorded for this expedition.
+              Expenses recorded for this trip.
             </p>
           </div>
 
-          <Button
-            variant="terracotta"
-            size="sm"
-            onClick={() => setIsAddModalOpen(true)}
-          >
-            <Plus className="w-4 h-4 mr-1.5" />
-            Record Expense
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {!loading && expenses.length > 0 && (
+              <Button variant="outline" size="sm" onClick={exportExpenses}>
+                <Download size={16} className="mr-1.5" />
+                Export CSV
+              </Button>
+            )}
+            <Button
+              variant="terracotta"
+              size="sm"
+              onClick={() => openExpense()}
+            >
+              <Plus className="w-4 h-4 mr-1.5" />
+              Record Expense
+            </Button>
+          </div>
         </div>
 
         {loading ? (
-          <LoadingState message="Auditing journey expenses..." />
+          <LoadingState message="Loading expenses..." />
         ) : expenses.length > 0 ? (
-          <div className="bg-[#FFFFFF] border border-[#E5E2E1] rounded overflow-hidden shadow-xs">
-            <div className="overflow-x-auto">
+          <div className="bg-white border border-surface-container rounded-2xl overflow-hidden shadow-xs">
+            <div className="divide-y divide-surface-container sm:hidden">
+              {expenses.map((exp) => (
+                <div className="flex items-center gap-3 p-4" key={exp._id}>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs text-on-surface-variant">
+                      {exp.category} · {exp.date?.slice(0, 10)}
+                    </p>
+                    <p className="font-semibold my-1">
+                      {exp.currency || "INR"}{" "}
+                      {Number(exp.amount).toLocaleString("en-IN")}
+                    </p>
+                    <p className="text-sm wrap-anywhere">{exp.description}</p>
+                  </div>
+                  <button
+                    type="button"
+                    className="size-11 shrink-0 grid place-items-center text-primary"
+                    aria-label="Edit expense"
+                    onClick={() => openExpense(exp)}
+                  >
+                    <Pencil size={18} />
+                  </button>
+                  <button
+                    className="size-11 shrink-0 grid place-items-center text-error"
+                    onClick={() => handleDeleteExpense(exp._id)}
+                    aria-label="Delete expense"
+                  >
+                    <Trash2 size={18} />
+                  </button>
+                </div>
+              ))}
+            </div>
+            <div className="hidden sm:block overflow-x-auto">
               <table className="w-full text-left text-xs font-sans">
                 <thead className="bg-[#F6F3F2] border-b border-[#E5E2E1] text-[#877369] uppercase tracking-wider font-semibold">
                   <tr>
@@ -272,7 +361,16 @@ export const TripBudgetTab = ({ trip }) => {
                         {exp.currency || "INR"}{" "}
                         {Number(exp.amount).toLocaleString("en-IN")}
                       </td>
-                      <td className="py-4 px-6 text-center">
+                      <td className="py-4 px-6 text-center whitespace-nowrap">
+                        <button
+                          type="button"
+                          className="text-primary p-2"
+                          onClick={() => openExpense(exp)}
+                          title="Edit expense"
+                          aria-label="Edit expense"
+                        >
+                          <Pencil size={16} />
+                        </button>
                         <button
                           type="button"
                           onClick={() => handleDeleteExpense(exp._id)}
@@ -294,18 +392,18 @@ export const TripBudgetTab = ({ trip }) => {
             title="No Expenses Logged"
             description="Keep control of your travel budget by recording hotel stays, meals, souvenirs, and transit tickets."
             actionLabel="Record First Expense"
-            onAction={() => setIsAddModalOpen(true)}
+            onAction={() => openExpense()}
           />
         )}
       </div>
 
       {/* Record Expense Modal */}
-      {isAddModalOpen && (
+      {isExpenseModalOpen && (
         <Modal
-          isOpen={isAddModalOpen}
-          onClose={() => setIsAddModalOpen(false)}
-          title="Record Journey Expense"
-          subtitle={`Log an itemized expenditure for ${trip.destination}`}
+          isOpen={isExpenseModalOpen}
+          onClose={() => setIsExpenseModalOpen(false)}
+          title={editingId ? "Edit expense" : "Record expense"}
+          subtitle={`Trip to ${trip.destination}`}
         >
           {formError && (
             <div className="mb-4 p-3 bg-[#FFDAD6]/50 text-xs text-[#BA1A1A] rounded">
@@ -313,7 +411,7 @@ export const TripBudgetTab = ({ trip }) => {
             </div>
           )}
 
-          <form onSubmit={handleAddExpense} className="space-y-5">
+          <form onSubmit={handleSaveExpense} className="space-y-5">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <FormField
                 label="Amount"
@@ -340,6 +438,13 @@ export const TripBudgetTab = ({ trip }) => {
                   }
                   className="py-2.5 px-2 bg-transparent border-b border-[#DAC2B6] text-xs font-semibold uppercase text-[#1C1B1B] focus:outline-none focus:border-[#6C2F00]"
                 >
+                  {!["INR", "USD", "EUR", "GBP"].includes(
+                    formData.currency,
+                  ) && (
+                    <option value={formData.currency}>
+                      {formData.currency}
+                    </option>
+                  )}
                   <option value="INR">INR (₹)</option>
                   <option value="USD">USD ($)</option>
                   <option value="EUR">EUR (€)</option>
@@ -398,7 +503,7 @@ export const TripBudgetTab = ({ trip }) => {
               <Button
                 variant="outline"
                 size="md"
-                onClick={() => setIsAddModalOpen(false)}
+                onClick={() => setIsExpenseModalOpen(false)}
               >
                 Cancel
               </Button>

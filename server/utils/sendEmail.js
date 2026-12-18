@@ -109,6 +109,7 @@ const sendEmail = async (options) => {
   const message = {
     from: `${fromName} <${fromEmail}>`,
     to: options.email,
+    replyTo: options.replyTo,
     subject: options.subject,
     text: options.message,
     html: options.html,

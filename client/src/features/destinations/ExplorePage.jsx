@@ -1,426 +1,341 @@
-import PlaceImage from "../../components/PlaceImage";
-import React, { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { destinationsApi } from "../../services/api/destinationsApi";
-import LoadingState from "../../components/LoadingState";
-import { Search, ArrowRight, ChevronLeft, ChevronRight, X } from "lucide-react";
+import {
+  Search,
+  ChevronLeft,
+  ChevronRight,
+  X,
+  LayoutGrid,
+  Flame,
+  Landmark,
+  Heart,
+} from "lucide-react";
+import { PlacePreview, PlaceTile } from "./PlaceTile";
+import { useSavedPlaces } from "./useSavedPlaces";
+
+const tabs = [
+  ["all", "All places", LayoutGrid],
+  ["popular", "Popular", Flame],
+  ["experiences", "Culture", Landmark],
+  ["saved", "Saved", Heart],
+];
+const regions = [
+  "North India",
+  "North East India",
+  "South India",
+  "West India",
+  "East India",
+  "Central India",
+];
+const empty = { destinations: [], total: 0, totalPages: 1 };
+const limit = 9;
 
 export const ExplorePage = () => {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const [destinations, setDestinations] = useState([]);
+  const [params, setParams] = useSearchParams();
+  const tab =
+    params.get("zone") === "popular"
+      ? "popular"
+      : tabs.find(([key]) => key === params.get("tab"))?.[0] || "all";
+  const zone = regions.includes(params.get("zone")) ? params.get("zone") : "";
+  const search = params.get("search") || "";
+  const page = Math.max(1, parseInt(params.get("page"), 10) || 1);
+  const { ids, account, busy, syncError, retrySync } = useSavedPlaces();
+  const selected = tab === "saved" ? ids.join(",") : undefined;
+  const [query, setQuery] = useState(search);
+  const [preview, setPreview] = useState(null);
+  const [result, setResult] = useState(empty);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const filters = useRef(null);
+  const { destinations, total, totalPages } = result;
+  const first = Math.max(1, Math.min(page - 2, totalPages - 4));
 
-  // Pagination & Filter state
-  const activeZone = searchParams.get("zone") || "all";
-  const searchQuery = searchParams.get("search") || "";
-  const currentPage = Math.max(
-    1,
-    parseInt(searchParams.get("page") || "1", 10),
-  );
-  const [totalPages, setTotalPages] = useState(1);
-  const [totalCount, setTotalCount] = useState(0);
-  const [localSearch, setLocalSearch] = useState(searchQuery);
+  function update(changes) {
+    const next = new URLSearchParams({
+      zone,
+      search,
+      tab,
+      page: 1,
+      ...changes,
+    });
+    if (next.get("tab") === "all") next.delete("tab");
+    if (next.get("page") === "1") next.delete("page");
+    if (!next.get("search")) next.delete("search");
+    if (!next.get("zone")) next.delete("zone");
+    setParams(next);
+    if (changes.page) filters.current?.scrollIntoView({ block: "start" });
+  }
 
-  const gridSectionRef = useRef(null);
-  const ITEMS_PER_PAGE = 8;
-
-  const zones = [
-    { id: "all", label: "All" },
-    { id: "popular", label: "Popular" },
-    { id: "North India", label: "North India" },
-    { id: "South India", label: "South India" },
-    { id: "West India", label: "West India" },
-    { id: "East India", label: "East India" },
-    { id: "Central India", label: "Central India" },
-  ];
-
-  // Keep local search input synchronized if URL param changes
   useEffect(() => {
-    setLocalSearch(searchQuery);
-  }, [searchQuery]);
-
+    window.scrollTo(0, 0);
+  }, [tab]);
+  useEffect(() => {
+    setQuery(search);
+  }, [search]);
   useEffect(() => {
     const controller = new AbortController();
-    const fetchDestinations = async (signal) => {
+    const { signal } = controller;
+    async function load() {
       setLoading(true);
-      setError(null);
+      setError(false);
+      setPreview(null);
       try {
-        const params = {
-          page: currentPage,
-          limit: ITEMS_PER_PAGE,
-        };
-        if (searchQuery) params.search = searchQuery;
-        if (activeZone !== "all" && activeZone !== "popular") {
-          params.zone = activeZone;
-        }
-
-        const res = await destinationsApi.getAll(params);
+        const data =
+          selected === ""
+            ? empty
+            : (
+                await destinationsApi.getAll(
+                  { tab, zone, search, page, limit, ids: selected },
+                  signal,
+                )
+              ).data;
         if (signal.aborted) return;
-        const resData = res.data;
-
-        if (resData && Array.isArray(resData.destinations)) {
-          setDestinations(resData.destinations);
-          setTotalPages(resData.totalPages || 1);
-          setTotalCount(resData.total || 0);
-        } else if (Array.isArray(resData)) {
-          // Fallback filtering if backend returns plain array
-          const filtered = resData.filter((dest) => {
-            if (searchQuery) {
-              const q = searchQuery.toLowerCase();
-              const matchName = dest.name?.toLowerCase().includes(q);
-              const matchCity = dest.city?.toLowerCase().includes(q);
-              const matchState = dest.state?.toLowerCase().includes(q);
-              if (!matchName && !matchCity && !matchState) return false;
-            }
-            if (activeZone !== "all" && activeZone !== "popular") {
-              if (
-                dest.zone &&
-                !dest.zone.toLowerCase().includes(activeZone.toLowerCase())
-              ) {
-                return false;
-              }
-            }
-            return true;
-          });
-
-          const calculatedTotalPages =
-            Math.ceil(filtered.length / ITEMS_PER_PAGE) || 1;
-          setTotalPages(calculatedTotalPages);
-          setTotalCount(filtered.length);
-
-          const start = (currentPage - 1) * ITEMS_PER_PAGE;
-          setDestinations(filtered.slice(start, start + ITEMS_PER_PAGE));
-        } else {
-          setDestinations([]);
-          setTotalPages(1);
-          setTotalCount(0);
-        }
-      } catch (err) {
-        if (signal.aborted) return;
-        console.warn("Failed to fetch destinations:", err);
-        setError("Unable to load the destinations catalogue.");
+        if (!Array.isArray(data.destinations))
+          throw new Error("Invalid response");
+        if (page > data.totalPages) {
+          const next = new URLSearchParams(params);
+          next.set("page", data.totalPages);
+          setParams(next, { replace: true });
+        } else setResult(data);
+      } catch {
+        if (!signal.aborted) setError(true);
       } finally {
         if (!signal.aborted) setLoading(false);
       }
-    };
-
-    fetchDestinations(controller.signal);
-    return () => controller.abort();
-  }, [activeZone, searchQuery, currentPage]);
-
-  const handleSearchSubmit = (e) => {
-    e.preventDefault();
-    const nextParams = {};
-    if (activeZone !== "all") nextParams.zone = activeZone;
-    if (localSearch.trim()) nextParams.search = localSearch.trim();
-    nextParams.page = "1";
-    setSearchParams(nextParams);
-  };
-
-  const handleClearSearch = () => {
-    setLocalSearch("");
-    const nextParams = {};
-    if (activeZone !== "all") nextParams.zone = activeZone;
-    nextParams.page = "1";
-    setSearchParams(nextParams);
-  };
-
-  const handleZoneSelect = (zoneId) => {
-    const nextParams = {};
-    if (zoneId !== "all") nextParams.zone = zoneId;
-    if (searchQuery) nextParams.search = searchQuery;
-    nextParams.page = "1";
-    setSearchParams(nextParams);
-  };
-
-  const handlePageChange = (newPage) => {
-    if (newPage < 1 || newPage > totalPages || newPage === currentPage) return;
-    const nextParams = {};
-    if (activeZone !== "all") nextParams.zone = activeZone;
-    if (searchQuery) nextParams.search = searchQuery;
-    nextParams.page = String(newPage);
-    setSearchParams(nextParams);
-
-    if (gridSectionRef.current) {
-      gridSectionRef.current.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-      });
     }
-  };
+    load();
+    return () => controller.abort();
+  }, [tab, zone, search, page, selected, retry, params, setParams]);
 
   return (
-    <div className="bg-[#FCF9F8] text-[#1C1B1B] min-h-screen pb-32">
-      {/* ── 1. HERO HEADER ── */}
-      <header className="w-full px-4 sm:px-8 lg:px-16 max-w-7xl mx-auto pt-32 pb-14 sm:pt-44 sm:pb-20 flex flex-col items-center text-center">
-        <h1 className="font-serif text-4xl sm:text-6xl lg:text-7xl font-bold leading-tight mb-4 text-[#1C1B1B]">
-          Explore India
-        </h1>
-        <p className="text-base sm:text-lg text-[#54433A] max-w-xl mb-12">
-          Discover places worth remembering, from historic cities to peaceful
-          escapes.
-        </p>
-
-        {/* Search Bar with Submit & Clear Button */}
-        <form
-          onSubmit={handleSearchSubmit}
-          className="w-full max-w-2xl relative"
-        >
-          <Search className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-[#877369]" />
-          <input
-            type="text"
-            value={localSearch}
-            onChange={(e) => setLocalSearch(e.target.value)}
-            placeholder="Search destinations, cities or states..."
-            className="w-full bg-transparent border-b border-[#DAC2B6] focus:border-[#6C2F00] px-12 py-4 text-base sm:text-lg text-[#1C1B1B] placeholder-[#877369]/60 focus:outline-hidden transition-colors"
-          />
-          {localSearch && (
-            <button
-              type="button"
-              onClick={handleClearSearch}
-              className="absolute right-4 top-1/2 -translate-y-1/2 p-1 text-[#877369] hover:text-[#1C1B1B] transition-colors"
-              title="Clear search"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          )}
-        </form>
-      </header>
-
-      {/* ── 2. CATEGORY & ZONE FILTER TABS ── */}
-      <section className="w-full px-4 sm:px-8 lg:px-16 max-w-7xl mx-auto pb-16 overflow-x-auto hide-scrollbar">
-        <div className="flex gap-8 whitespace-nowrap border-b border-[#DAC2B6]/30 pb-4">
-          {zones.map((z) => (
-            <button
-              key={z.id}
-              type="button"
-              onClick={() => handleZoneSelect(z.id)}
-              className={`text-xs font-semibold uppercase tracking-widest pb-4 -mb-[18px] transition-colors cursor-pointer ${
-                activeZone === z.id
-                  ? "text-[#6C2F00] border-b-2 border-[#6C2F00]"
-                  : "text-[#54433A] hover:text-[#6C2F00]"
-              }`}
-            >
-              {z.label}
-            </button>
-          ))}
-        </div>
-      </section>
-
-      {/* ── 3. FEATURED DESTINATION HERO (Only when not actively searching) ── */}
-      {!searchQuery &&
-        currentPage === 1 &&
-        (activeZone === "all" ||
-          activeZone === "popular" ||
-          activeZone === "North India") && (
-          <section className="w-full px-4 sm:px-8 lg:px-16 max-w-7xl mx-auto pb-24">
-            <Link
-              to="/explore?search=Udaipur"
-              className="relative w-full h-[520px] sm:h-[720px] overflow-hidden rounded block bg-[#1C1B1B] group image-zoom cursor-pointer shadow-sm"
-            >
-              <div
-                className="w-full h-full bg-cover bg-center absolute inset-0 transform transition-transform duration-1000 group-hover:scale-105"
-                style={{
-                  backgroundImage: `url("https://lh3.googleusercontent.com/aida-public/AB6AXuBxWl-xnZHodPN0zPTcw8fKTdasw9qPGifOaAwnFmL5RWafIdVS4ZeMfklhfQaYYA9YLh39uhYHkczYdkEbmZez0M3EzYunQbERz4uum7mnEHiPamor4vhcsWr_RoqiVHYYWtNxdK_iizMbMsC9436FC0KoRSmENslHNKcQbQxk8Dx_LNHtQLEiQMWQgqpvcwo7gXFPtW0_x0ijuTJQSFNHT5dEaaOwVIZvqYpBI-cyOiB_G6ydekRcsw")`,
-                }}
-              />
-              <div className="absolute inset-0 scrim-bottom" />
-              <div className="absolute bottom-0 left-0 p-8 sm:p-16 w-full md:w-2/3 text-white space-y-3">
-                <span className="text-xs font-semibold uppercase tracking-widest text-[#FFB68C] block mb-2">
-                  Featured Destination
-                </span>
-                <h2 className="font-serif text-4xl sm:text-6xl font-bold">
-                  Udaipur, Rajasthan
-                </h2>
-                <p className="text-sm sm:text-base text-[#FCF9F8]/90 max-w-xl leading-relaxed">
-                  Lakes, palaces and timeless streets make Udaipur one of
-                  India’s most atmospheric escapes.
-                </p>
-                <div className="pt-4">
-                  <span className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-white border-b border-white pb-1 group-hover:opacity-80 transition-opacity">
-                    <span>Explore Udaipur</span>
-                    <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                  </span>
-                </div>
-              </div>
-            </Link>
-          </section>
-        )}
-
-      {/* ── 4. ASYMMETRICAL EDITORIAL DESTINATIONS GRID ── */}
-      <section
-        ref={gridSectionRef}
-        className="w-full px-4 sm:px-8 lg:px-16 max-w-7xl mx-auto space-y-12"
+    <main className="mx-auto min-h-screen max-w-7xl px-4 sm:px-6 lg:px-8 pt-24 sm:pt-28 pb-16">
+      <h1 className="text-center text-4xl sm:text-6xl font-bold tracking-tight">
+        Explore <em className="text-primary">India</em>
+      </h1>
+      <form
+        role="search"
+        onSubmit={(event) => {
+          event.preventDefault();
+          update({ search: query.trim() });
+        }}
+        className="mx-auto mt-5 sm:mt-7 flex items-center max-w-2xl gap-1 rounded-full border border-outline-variant bg-white pl-5 p-1.5 shadow-sm focus-within:ring-2 focus-within:ring-primary"
       >
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#DAC2B6]/30 pb-4">
-          <div>
-            <h3 className="font-serif text-3xl sm:text-4xl font-bold text-[#1C1B1B]">
-              {searchQuery ? `Search Results` : `Discover more`}
-            </h3>
-            <p className="text-xs text-[#54433A] mt-1">
-              {searchQuery
-                ? `Showing destinations matching "${searchQuery}"`
-                : `Curated escapes and royal sanctuaries across the subcontinent.`}
-            </p>
-          </div>
-
-          {totalCount > 0 && (
-            <span className="text-xs font-semibold uppercase tracking-widest text-[#877369]">
-              Showing {(currentPage - 1) * ITEMS_PER_PAGE + 1}–
-              {Math.min(currentPage * ITEMS_PER_PAGE, totalCount)} of{" "}
-              {totalCount} places
-            </span>
-          )}
-        </div>
-
-        {loading ? (
-          <LoadingState message="Unfurling destination catalogue..." />
-        ) : error ? (
-          <div className="p-8 bg-[#FFDAD6]/30 border border-[#BA1A1A]/30 rounded text-center">
-            <p className="text-xs font-semibold text-[#BA1A1A]">{error}</p>
-          </div>
-        ) : destinations.length === 0 ? (
-          /* ── 5. EMPTY SEARCH / FILTER STATE ── */
-          <div className="py-16 px-4 bg-white/70 border border-[#DAC2B6]/40 rounded text-center space-y-4 max-w-xl mx-auto shadow-xs">
-            <div className="w-12 h-12 rounded-full bg-[#F6F3F2] flex items-center justify-center mx-auto text-[#6C2F00]">
-              <Search className="w-6 h-6" />
-            </div>
-            <h4 className="font-serif text-2xl font-bold text-[#1C1B1B]">
-              No destinations found
-            </h4>
-            <p className="text-xs sm:text-sm text-[#54433A] max-w-md mx-auto leading-relaxed">
-              We couldn't find any places matching{" "}
-              {searchQuery ? (
-                <strong className="text-[#1C1B1B]">"{searchQuery}"</strong>
-              ) : (
-                `the selected ${activeZone} filter`
-              )}
-              . Try checking for spelling or exploring all zones.
-            </p>
-            <div className="pt-2">
+        <input
+          aria-label="Search places"
+          type="text"
+          inputMode="search"
+          placeholder="Search places, cities or states"
+          className="min-w-0 flex-1 focus-visible:outline-none placeholder:text-sm"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        {query && (
+          <button
+            type="button"
+            onClick={() => {
+              setQuery("");
+              update({ search: "" });
+            }}
+            aria-label="Clear search"
+            className="grid place-items-center size-11"
+          >
+            <X size={18} />
+          </button>
+        )}
+        <button
+          aria-label="Search"
+          className="grid place-items-center size-11 rounded-full bg-primary hover:bg-primary-container text-white"
+        >
+          <Search size={20} />
+        </button>
+      </form>
+      <section
+        ref={filters}
+        aria-label="Explore destinations"
+        className="mt-6 sm:mt-10 scroll-mt-24"
+      >
+        <div className="flex flex-wrap items-center gap-y-3 gap-x-4 justify-between">
+          <div className="grid grid-cols-4 w-full sm:flex sm:w-auto gap-1 sm:gap-2">
+            {tabs.map(([key, label, Icon]) => (
               <button
+                key={key}
                 type="button"
-                onClick={handleClearSearch}
-                className="bg-[#6C2F00] text-white text-xs font-semibold uppercase tracking-widest px-6 py-3 rounded hover:bg-[#8B4513] transition-colors cursor-pointer"
+                aria-pressed={tab === key}
+                onClick={() => update({ tab: key })}
+                className={
+                  "flex flex-col sm:flex-row gap-1 sm:gap-2 items-center justify-center min-h-11 py-2 sm:px-4 rounded-xl sm:rounded-full font-semibold text-xs sm:text-sm transition-colors " +
+                  (tab === key
+                    ? "bg-primary text-white"
+                    : "hover:bg-surface-container text-on-surface-variant")
+                }
               >
-                Clear Search & Show All
+                <Icon size={17} aria-hidden="true" />
+                {label}
               </button>
-            </div>
+            ))}
+          </div>
+          <select
+            aria-label="Region"
+            value={zone}
+            onChange={(e) => update({ zone: e.target.value })}
+            className="min-h-11 rounded-xl border border-outline-variant bg-white px-3 text-sm font-medium"
+          >
+            <option value="">All regions</option>
+            {regions.map((region) => (
+              <option key={region}>{region}</option>
+            ))}
+          </select>
+          <div
+            role="status"
+            className="text-xs sm:text-sm text-on-surface-variant flex flex-wrap items-center gap-2 sm:w-full"
+          >
+            {loading ? (
+              "Loading places…"
+            ) : error ? (
+              ""
+            ) : (
+              <>
+                {total} {total === 1 ? "place" : "places"}
+                {tab === "popular"
+                  ? " · 4.7+"
+                  : tab === "saved"
+                    ? account
+                      ? " · Your account"
+                      : " · On this device"
+                    : ""}
+              </>
+            )}
+            {(zone || search) && (
+              <button
+                className="text-primary underline underline-offset-4 py-2"
+                onClick={() => {
+                  setQuery("");
+                  update({ zone: "", search: "" });
+                }}
+              >
+                Clear filters
+              </button>
+            )}
+          </div>
+        </div>
+        {tab === "saved" && ids.length > 0 && (
+          <Link to="/plan?saved=1" className="primary-action mt-4">
+            Plan with saved places
+          </Link>
+        )}
+        {tab === "saved" && syncError && (
+          <p role="alert" className="mt-4">
+            Could not sync saved places.{" "}
+            <button className="underline" onClick={retrySync}>
+              Retry
+            </button>
+          </p>
+        )}
+        {loading || (tab === "saved" && busy) ? (
+          <div className="place-board mt-5" aria-hidden="true">
+            {Array.from({ length: limit }, (_, i) => (
+              <div
+                key={i}
+                className="place-tile break-inside-avoid animate-pulse"
+              >
+                <div className="tile-photo rounded-2xl bg-surface-container" />
+                <div className="mt-3 h-5 w-2/3 bg-surface-container rounded" />
+                <div className="mt-2 h-4 w-1/3 bg-surface-container rounded" />
+              </div>
+            ))}
+          </div>
+        ) : error ? (
+          <div role="alert" className="text-center py-20">
+            <p className="mb-4">We couldn't load these places.</p>
+            <button
+              className="primary-action"
+              onClick={() => setRetry((n) => n + 1)}
+            >
+              Try again
+            </button>
+          </div>
+        ) : !destinations.length ? (
+          <div className="py-20 text-center">
+            <h2 className="text-3xl font-bold">
+              {selected === "" ? "No saved places yet" : "No matching places"}
+            </h2>
+            <p className="mt-3 mb-6 text-on-surface-variant">
+              {selected === ""
+                ? "Tap the heart on a place to save it here."
+                : "Try another search or clear your filters."}
+            </p>
+            <button
+              className="primary-action"
+              onClick={() => {
+                setQuery("");
+                setParams({});
+              }}
+            >
+              Explore all places
+            </button>
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-6 sm:gap-8">
-              {destinations.map((dest, idx) => {
-                const isLarge = idx % 5 === 0;
-                const spanClass = isLarge
-                  ? "md:col-span-8 h-[480px]"
-                  : "md:col-span-4 h-[480px]";
-
-                return (
-                  <Link
-                    key={dest._id || dest.name}
-                    to={`/destinations/${dest.slug || dest._id}`}
-                    className={`relative ${spanClass} overflow-hidden rounded bg-[#1C1B1B] group image-zoom cursor-pointer shadow-sm`}
-                  >
-                    <PlaceImage
-                      images={dest.images}
-                      alt={dest.name}
-                      className="w-full h-full object-cover absolute inset-0 transition-transform duration-700 group-hover:scale-105"
-                    />
-                    <div className="absolute inset-0 scrim-bottom" />
-                    <div className="absolute bottom-0 left-0 p-8 text-white">
-                      <h4 className="font-serif text-3xl sm:text-4xl font-bold">
-                        {dest.name}
-                      </h4>
-                      <p className="text-xs text-[#FFB68C] font-semibold uppercase tracking-widest mt-1.5">
-                        {[dest.city, dest.state].filter(Boolean).join(", ") ||
-                          "India"}
-                      </p>
-                    </div>
-                  </Link>
-                );
-              })}
+            <div className="place-board mt-5">
+              {destinations.map((place, i) => (
+                <PlaceTile
+                  key={place._id}
+                  place={place}
+                  onPreview={setPreview}
+                  priority={i < 2 || i % 3 === 0}
+                />
+              ))}
             </div>
-
-            {/* ── 6. PAGINATION CONTROLS ── */}
             {totalPages > 1 && (
-              <div className="pt-12 border-t border-[#DAC2B6]/30 flex flex-col sm:flex-row items-center justify-between gap-6">
-                <p className="text-xs text-[#54433A] font-medium">
-                  Page <strong className="text-[#1C1B1B]">{currentPage}</strong>{" "}
-                  of <strong className="text-[#1C1B1B]">{totalPages}</strong>
-                </p>
-
-                <div className="flex items-center space-x-2">
-                  {/* Previous Page Button */}
-                  <button
-                    type="button"
-                    onClick={() => handlePageChange(currentPage - 1)}
-                    disabled={currentPage <= 1}
-                    className="px-4 py-2.5 rounded border border-[#DAC2B6] text-xs font-semibold uppercase tracking-wider text-[#1C1B1B] hover:bg-[#F6F3F2] disabled:opacity-40 disabled:cursor-not-allowed transition-colors inline-flex items-center gap-1 cursor-pointer"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                    <span>Previous</span>
-                  </button>
-
-                  {/* Page Numbers */}
-                  <div className="flex items-center space-x-1.5 px-2">
-                    {Array.from({ length: totalPages }, (_, i) => i + 1).map(
-                      (pageNum) => {
-                        if (
-                          totalPages > 7 &&
-                          pageNum !== 1 &&
-                          pageNum !== totalPages &&
-                          Math.abs(pageNum - currentPage) > 2
-                        ) {
-                          if (pageNum === 2 || pageNum === totalPages - 1) {
-                            return (
-                              <span
-                                key={pageNum}
-                                className="text-xs text-[#877369] px-1"
-                              >
-                                ...
-                              </span>
-                            );
-                          }
-                          return null;
-                        }
-
-                        return (
-                          <button
-                            key={pageNum}
-                            type="button"
-                            onClick={() => handlePageChange(pageNum)}
-                            className={`w-9 h-9 rounded text-xs font-semibold transition-all cursor-pointer ${
-                              currentPage === pageNum
-                                ? "bg-[#6C2F00] text-white shadow-xs font-bold"
-                                : "text-[#54433A] hover:bg-[#F6F3F2] hover:text-[#1C1B1B]"
-                            }`}
-                          >
-                            {pageNum}
-                          </button>
-                        );
-                      },
-                    )}
-                  </div>
-
-                  {/* Next Page Button */}
-                  <button
-                    type="button"
-                    onClick={() => handlePageChange(currentPage + 1)}
-                    disabled={currentPage >= totalPages}
-                    className="px-4 py-2.5 rounded border border-[#DAC2B6] text-xs font-semibold uppercase tracking-wider text-[#1C1B1B] hover:bg-[#F6F3F2] disabled:opacity-40 disabled:cursor-not-allowed transition-colors inline-flex items-center gap-1 cursor-pointer"
-                  >
-                    <span>Next</span>
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
+              <nav
+                aria-label="Results pages"
+                className="mt-6 flex gap-2 items-center justify-center"
+              >
+                <button
+                  aria-label="Previous page"
+                  className="page-button"
+                  disabled={page === 1}
+                  onClick={() => update({ page: page - 1 })}
+                >
+                  <ChevronLeft />
+                </button>
+                <span className="sm:hidden text-sm px-4">
+                  {page} of {totalPages}
+                </span>
+                <div className="hidden sm:flex gap-2">
+                  {Array.from(
+                    { length: Math.min(5, totalPages) },
+                    (_, i) => first + i,
+                  ).map((n) => (
+                    <button
+                      key={n}
+                      aria-current={page === n ? "page" : undefined}
+                      className="page-button"
+                      onClick={() => update({ page: n })}
+                    >
+                      {n}
+                    </button>
+                  ))}
                 </div>
-              </div>
+                <button
+                  aria-label="Next page"
+                  className="page-button"
+                  disabled={page === totalPages}
+                  onClick={() => update({ page: page + 1 })}
+                >
+                  <ChevronRight />
+                </button>
+              </nav>
             )}
           </>
         )}
       </section>
-    </div>
+      {preview && (
+        <PlacePreview place={preview} onClose={() => setPreview(null)} />
+      )}
+    </main>
   );
 };
 

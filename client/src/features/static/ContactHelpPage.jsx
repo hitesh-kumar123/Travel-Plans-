@@ -1,11 +1,7 @@
+import apiClient, { getErrorMessage } from "../../services/api/client";
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
-import {
-  ArrowRight,
-  ChevronDown,
-  CheckCircle,
-  ArrowUpRight,
-} from "lucide-react";
+import { ArrowRight, ChevronDown, CheckCircle } from "lucide-react";
 
 export const ContactHelpPage = () => {
   const [formData, setFormData] = useState({
@@ -14,6 +10,8 @@ export const ContactHelpPage = () => {
     subject: "",
     message: "",
   });
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [openFaq, setOpenFaq] = useState(0);
 
@@ -22,38 +20,63 @@ export const ContactHelpPage = () => {
       q: "Getting Started",
       title: "How do I create a trip?",
       answer:
-        "Simply navigate to the Explore section, find your desired destination, and click 'Start Planning'. Our intuitive builder will guide you through the process step-by-step.",
+        "Choose Plan a trip, enter a city and dates, then build your itinerary. Guests can edit and print a draft. Sign in and choose Save to My Journey to keep it across devices.",
     },
     {
       q: "Trips",
-      title: "How do I manage my journey?",
+      title: "Can friends help edit my trip?",
       answer:
-        "You can access all your upcoming and past journeys in your Account dashboard. From there, you can edit itineraries, add notes, and invite travel companions.",
+        "Open a trip in My Journey and choose Share, then Plan together. Anyone signed in with the editor link can change itinerary stops. Share it only with people you trust. You can revoke it at any time. Reload the trip to see saved changes.",
+    },
+    {
+      q: "Offline",
+      title: "How do I use a trip without internet?",
+      answer:
+        "Choose Save offline on your itinerary before leaving and wait for confirmation. Open Offline trips on the same device to edit stops, estimates and notes. Reconnect to sync a saved trip or import a guest copy. Use a personal browser because clearing site data removes these copies.",
+    },
+    {
+      q: "Bookings",
+      title: "Where do I confirm a reservation?",
+      answer:
+        "Choose a provider under Flights, stays & transport in your itinerary or trip overview. Confirm your details and pay on their site. For saved trips, use Edit trip to add a private booking reference. Adding a stop or a reference in PackGo does not reserve a ticket.",
     },
     {
       q: "Destinations",
       title: "How do I explore destinations?",
       answer:
-        "Use our search functionality or browse our curated editorial collections. Each destination features comprehensive guides tailored to a premium travel experience.",
+        "Search by place, city or state in Explore. Filter by region or tap the heart to save a place. Saved places sync to your account when signed in. Guest saves stay on this device.",
     },
     {
       q: "Account",
       title: "How do I update my profile?",
       answer:
-        "Navigate to 'Settings' within your Account menu to update personal details, preferences, and payment information.",
+        "Choose Profile & Settings from the account menu to update your name, email or password.",
     },
   ];
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!formData.name || !formData.email || !formData.message) return;
-    setSubmitted(true);
+    if (sending) return;
+    setSending(true);
+    setSendError("");
+    try {
+      const { data } = await apiClient.post("/contact", formData);
+      if (data?.sent !== true)
+        throw new Error("Message could not be sent. Please try again.");
+      setSubmitted(true);
+    } catch (error) {
+      setSendError(
+        getErrorMessage(error, "Message could not be sent. Please try again."),
+      );
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
     <div className="bg-[#FCF9F8] text-[#1C1B1B] min-h-screen">
       {/* ── 1. HERO SECTION WITH VISIBLE EDITORIAL BACKGROUND IMAGE ── */}
-      <section className="relative min-h-[60vh] flex items-center px-4 sm:px-8 lg:px-16 pt-32 pb-24 overflow-hidden">
+      <section className="relative min-h-[42svh] flex items-center px-4 sm:px-8 lg:px-16 pt-28 pb-12 overflow-hidden">
         {/* Background Image Container */}
         <div className="absolute inset-0 z-0 overflow-hidden">
           <div
@@ -68,7 +91,7 @@ export const ContactHelpPage = () => {
         {/* Hero Content */}
         <div className="relative z-10 max-w-7xl mx-auto w-full grid grid-cols-1 md:grid-cols-12">
           <div className="md:col-span-8 space-y-4">
-            <h1 className="font-serif text-5xl sm:text-7xl lg:text-8xl font-bold text-[#6C2F00] leading-tight">
+            <h1 className="font-serif text-4xl sm:text-6xl lg:text-7xl font-bold text-[#6C2F00] leading-tight">
               How can we help?
             </h1>
             <p className="text-lg sm:text-xl text-[#54433A] max-w-2xl font-normal leading-relaxed">
@@ -92,19 +115,21 @@ export const ContactHelpPage = () => {
                 const isOpen = openFaq === idx;
                 return (
                   <div key={idx} className="py-6 cursor-pointer">
-                    <div
+                    <button
+                      type="button"
+                      aria-expanded={isOpen}
                       onClick={() => setOpenFaq(isOpen ? -1 : idx)}
-                      className="flex justify-between items-center group cursor-pointer"
+                      className="flex w-full justify-between items-center group cursor-pointer"
                     >
-                      <h3 className="font-serif text-2xl font-semibold text-[#1C1B1B] group-hover:text-[#6C2F00] transition-colors">
+                      <span className="font-serif text-2xl font-semibold text-[#1C1B1B] group-hover:text-[#6C2F00] transition-colors">
                         {faq.q}
-                      </h3>
+                      </span>
                       <ChevronDown
                         className={`w-5 h-5 text-[#877369] group-hover:text-[#6C2F00] transition-transform duration-300 ${
                           isOpen ? "rotate-180" : ""
                         }`}
                       />
-                    </div>
+                    </button>
 
                     {isOpen && (
                       <div className="pt-4 text-base text-[#54433A] leading-relaxed font-sans animate-fade-in-up">
@@ -117,20 +142,6 @@ export const ContactHelpPage = () => {
                   </div>
                 );
               })}
-            </div>
-
-            {/* Direct Contact */}
-            <div className="mt-16 pt-8 border-t border-[#DAC2B6]/30">
-              <h4 className="text-xs font-semibold text-[#877369] uppercase tracking-widest mb-2">
-                Need help with your journey?
-              </h4>
-              <a
-                className="font-serif text-3xl font-bold text-[#6C2F00] hover:text-[#8B4513] transition-colors inline-flex items-center gap-2"
-                href="mailto:support@packgo.com"
-              >
-                <span>support@packgo.com</span>
-                <ArrowUpRight className="w-6 h-6" />
-              </a>
             </div>
           </div>
 
@@ -147,12 +158,11 @@ export const ContactHelpPage = () => {
                     <CheckCircle className="w-8 h-8" />
                   </div>
                   <h3 className="font-serif text-2xl font-bold text-[#1C1B1B]">
-                    Message Sent Successfully
+                    Message sent
                   </h3>
                   <p className="text-sm text-[#54433A] max-w-sm mx-auto">
-                    Thank you, <strong>{formData.name}</strong>. Our team has
-                    received your note and will reply to{" "}
-                    <strong>{formData.email}</strong> shortly.
+                    Thank you, <strong>{formData.name}</strong>. Replies will go
+                    to <strong>{formData.email}</strong>.
                   </p>
                   <button
                     type="button"
@@ -171,13 +181,17 @@ export const ContactHelpPage = () => {
                   </button>
                 </div>
               ) : (
-                <form onSubmit={handleSubmit} className="space-y-10">
+                <form onSubmit={handleSubmit} className="space-y-6">
                   <div>
-                    <label className="sr-only" htmlFor="contact-name">
+                    <label
+                      className="text-sm font-semibold"
+                      htmlFor="contact-name"
+                    >
                       Name
                     </label>
                     <input
                       id="contact-name"
+                      maxLength={100}
                       type="text"
                       required
                       value={formData.name}
@@ -190,11 +204,15 @@ export const ContactHelpPage = () => {
                   </div>
 
                   <div>
-                    <label className="sr-only" htmlFor="contact-email">
+                    <label
+                      className="text-sm font-semibold"
+                      htmlFor="contact-email"
+                    >
                       Email
                     </label>
                     <input
                       id="contact-email"
+                      maxLength={254}
                       type="email"
                       required
                       value={formData.email}
@@ -207,11 +225,15 @@ export const ContactHelpPage = () => {
                   </div>
 
                   <div>
-                    <label className="sr-only" htmlFor="contact-subject">
+                    <label
+                      className="text-sm font-semibold"
+                      htmlFor="contact-subject"
+                    >
                       Subject
                     </label>
                     <input
                       id="contact-subject"
+                      maxLength={150}
                       type="text"
                       value={formData.subject}
                       onChange={(e) =>
@@ -223,11 +245,15 @@ export const ContactHelpPage = () => {
                   </div>
 
                   <div>
-                    <label className="sr-only" htmlFor="contact-message">
+                    <label
+                      className="text-sm font-semibold"
+                      htmlFor="contact-message"
+                    >
                       Message
                     </label>
                     <textarea
                       id="contact-message"
+                      maxLength={4000}
                       rows={4}
                       required
                       value={formData.message}
@@ -240,11 +266,17 @@ export const ContactHelpPage = () => {
                   </div>
 
                   <div className="pt-4">
+                    {sendError && (
+                      <p role="alert" className="mb-4 text-sm text-error">
+                        {sendError}
+                      </p>
+                    )}
                     <button
+                      disabled={sending}
                       type="submit"
                       className="bg-[#1C1B1B] text-[#FCF9F8] px-10 py-4 text-base font-normal border border-[#1C1B1B] hover:bg-[#6C2F00] hover:border-[#6C2F00] transition-all duration-300 w-full sm:w-auto text-center inline-flex items-center justify-center gap-2 group cursor-pointer"
                     >
-                      <span>Send Message</span>
+                      <span>{sending ? "Sending…" : "Send message"}</span>
                       <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                     </button>
                   </div>

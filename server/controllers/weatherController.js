@@ -6,7 +6,15 @@ exports.getCurrentWeather = async (req, res) => {
     const { location } = req.params;
 
     const response = await axios.get(
-      `https://api.openweathermap.org/data/2.5/weather?q=${location}&units=metric&appid=${process.env.WEATHER_API_KEY}`,
+      `https://api.openweathermap.org/data/2.5/weather`,
+      {
+        params: {
+          q: location,
+          units: "metric",
+          appid: process.env.WEATHER_API_KEY,
+        },
+        timeout: 10000,
+      },
     );
 
     const weatherData = {
@@ -29,7 +37,9 @@ exports.getCurrentWeather = async (req, res) => {
     if (err.response && err.response.status === 404) {
       return res.status(404).json({ msg: "Location not found" });
     }
-    res.status(500).send("Server error");
+    res
+      .status(502)
+      .json({ msg: "Weather is unavailable right now. Please try again." });
   }
 };
 
@@ -39,12 +49,21 @@ exports.getForecast = async (req, res) => {
     const { location } = req.params;
 
     const response = await axios.get(
-      `https://api.openweathermap.org/data/2.5/forecast?q=${location}&units=metric&appid=${process.env.WEATHER_API_KEY}`,
+      `https://api.openweathermap.org/data/2.5/forecast`,
+      {
+        params: {
+          q: location,
+          units: "metric",
+          appid: process.env.WEATHER_API_KEY,
+        },
+        timeout: 10000,
+      },
     );
 
     // Process forecast data
     const forecastData = response.data.list.map((item) => ({
       date: item.dt_txt,
+      timestamp: item.dt,
       temperature: item.main.temp,
       description: item.weather[0].description,
       icon: item.weather[0].icon,
@@ -55,6 +74,7 @@ exports.getForecast = async (req, res) => {
     res.json({
       location: response.data.city.name,
       country: response.data.city.country,
+      timezone: response.data.city.timezone,
       forecast: forecastData,
     });
   } catch (err) {
@@ -62,6 +82,8 @@ exports.getForecast = async (req, res) => {
     if (err.response && err.response.status === 404) {
       return res.status(404).json({ msg: "Location not found" });
     }
-    res.status(500).send("Server error");
+    res
+      .status(502)
+      .json({ msg: "Weather is unavailable right now. Please try again." });
   }
 };

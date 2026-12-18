@@ -11,7 +11,10 @@ export const VerifyEmailPage = () => {
   const [message, setMessage] = useState("");
 
   useEffect(() => {
+    let active = true;
     const verify = async () => {
+      if (!active) return;
+      setLoading(true);
       if (!token) {
         setLoading(false);
         setSuccess(false);
@@ -21,21 +24,27 @@ export const VerifyEmailPage = () => {
 
       try {
         const res = await authApi.verifyEmail(token);
+        if (!active) return;
         setSuccess(true);
         setMessage(
           res.data?.msg || "Your email address has been verified successfully.",
         );
       } catch (err) {
+        if (!active) return;
         setSuccess(false);
         setMessage(
           getErrorMessage(err, "Verification link is invalid or expired."),
         );
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
 
-    verify();
+    // Avoid consuming a single-use token twice when Strict Mode replays effects.
+    queueMicrotask(verify);
+    return () => {
+      active = false;
+    };
   }, [token]);
 
   return (
@@ -48,7 +57,7 @@ export const VerifyEmailPage = () => {
               Verifying your email...
             </h2>
             <p className="text-xs text-[#54433A]">
-              Validating your security token with the sanctuary.
+              Verifying your email address.
             </p>
           </div>
         ) : success ? (

@@ -1,20 +1,10 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { packingApi } from "../../../services/api/packingApi";
 import { getErrorMessage } from "../../../services/api/client";
 import Button from "../../../components/Button";
-import FormField from "../../../components/FormField";
-import Badge from "../../../components/Badge";
 import LoadingState from "../../../components/LoadingState";
 import EmptyState from "../../../components/EmptyState";
-import {
-  CheckSquare,
-  Square,
-  Plus,
-  Trash2,
-  Sparkles,
-  Layers,
-  CheckCircle2,
-} from "lucide-react";
+import { CheckSquare, Square, Plus, Trash2, Sparkles } from "lucide-react";
 
 export const TripPackingTab = ({ trip }) => {
   const [packingList, setPackingList] = useState(null);
@@ -35,11 +25,12 @@ export const TripPackingTab = ({ trip }) => {
     "Other",
   ];
 
-  const fetchPackingList = async () => {
+  const fetchPackingList = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       const res = await packingApi.getByTrip(trip._id);
+      setAddError("");
       setPackingList(res.data);
     } catch (err) {
       console.error("Failed to load packing list:", err);
@@ -47,11 +38,11 @@ export const TripPackingTab = ({ trip }) => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [trip._id]);
 
   useEffect(() => {
     if (trip._id) fetchPackingList();
-  }, [trip._id]);
+  }, [trip._id, fetchPackingList]);
 
   const handleAddItem = async (e) => {
     e.preventDefault();
@@ -63,8 +54,10 @@ export const TripPackingTab = ({ trip }) => {
         name: newItemName.trim(),
         category: newItemCategory,
       });
+      setAddError("");
       setPackingList(res.data);
       setNewItemName("");
+      setSelectedCategory("all");
     } catch (err) {
       setAddError(getErrorMessage(err, "Failed to add item to checklist."));
     } finally {
@@ -75,18 +68,30 @@ export const TripPackingTab = ({ trip }) => {
   const handleToggle = async (itemId) => {
     try {
       const res = await packingApi.toggleItem(trip._id, itemId);
+      setAddError("");
       setPackingList(res.data);
     } catch (err) {
-      console.error("Failed to toggle packing item:", err);
+      setAddError(
+        getErrorMessage(
+          err,
+          "Could not update the packing list. Please try again.",
+        ),
+      );
     }
   };
 
   const handleDeleteItem = async (itemId) => {
     try {
       const res = await packingApi.deleteItem(trip._id, itemId);
+      setAddError("");
       setPackingList(res.data);
     } catch (err) {
-      console.error("Failed to delete packing item:", err);
+      setAddError(
+        getErrorMessage(
+          err,
+          "Could not update the packing list. Please try again.",
+        ),
+      );
     }
   };
 
@@ -94,9 +99,15 @@ export const TripPackingTab = ({ trip }) => {
     setLoading(true);
     try {
       const res = await packingApi.applyTemplate(trip._id, templateName);
+      setAddError("");
       setPackingList(res.data);
     } catch (err) {
-      console.error("Failed to apply packing template:", err);
+      setAddError(
+        getErrorMessage(
+          err,
+          "Could not update the packing list. Please try again.",
+        ),
+      );
     } finally {
       setLoading(false);
     }
@@ -112,9 +123,15 @@ export const TripPackingTab = ({ trip }) => {
     }
     try {
       const res = await packingApi.clearAll(trip._id);
+      setAddError("");
       setPackingList(res.data);
     } catch (err) {
-      console.error("Failed to clear packing list:", err);
+      setAddError(
+        getErrorMessage(
+          err,
+          "Could not update the packing list. Please try again.",
+        ),
+      );
     }
   };
 
@@ -129,6 +146,13 @@ export const TripPackingTab = ({ trip }) => {
     return item.category === selectedCategory;
   });
 
+  if (error)
+    return (
+      <div role="alert" className="py-8 text-center">
+        <p className="mb-4">{error}</p>
+        <Button onClick={fetchPackingList}>Try again</Button>
+      </div>
+    );
   return (
     <div className="space-y-8">
       {/* Header with Progress Bar */}
@@ -136,7 +160,7 @@ export const TripPackingTab = ({ trip }) => {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <span className="text-xs font-semibold uppercase tracking-[0.15em] text-[#6C2F00] block mb-1">
-              Checklist Readiness
+              Packing progress
             </span>
             <h3 className="font-serif text-2xl font-bold text-[#1C1B1B]">
               Packing Checklist
@@ -163,29 +187,29 @@ export const TripPackingTab = ({ trip }) => {
 
         {/* Template Loaders */}
         <div className="pt-4 border-t border-[#F0EDED] flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-2">
-            <span className="font-semibold text-[#877369] flex items-center">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="w-full sm:w-auto font-semibold text-on-surface-variant flex items-center">
               <Sparkles className="w-3.5 h-3.5 mr-1 text-[#6C2F00]" />
-              Load Template:
+              Packing templates
             </span>
             <button
               type="button"
               onClick={() => handleApplyTemplate("beach")}
-              className="px-2.5 py-1 bg-[#F6F3F2] hover:bg-[#FFDBC9] text-[#6C2F00] font-semibold rounded transition-colors"
+              className="px-2.5 min-h-11 bg-[#F6F3F2] hover:bg-[#FFDBC9] text-[#6C2F00] font-semibold rounded transition-colors"
             >
               Beach
             </button>
             <button
               type="button"
               onClick={() => handleApplyTemplate("business")}
-              className="px-2.5 py-1 bg-[#F6F3F2] hover:bg-[#FFDBC9] text-[#6C2F00] font-semibold rounded transition-colors"
+              className="px-2.5 min-h-11 bg-[#F6F3F2] hover:bg-[#FFDBC9] text-[#6C2F00] font-semibold rounded transition-colors"
             >
               Business
             </button>
             <button
               type="button"
               onClick={() => handleApplyTemplate("camping")}
-              className="px-2.5 py-1 bg-[#F6F3F2] hover:bg-[#FFDBC9] text-[#6C2F00] font-semibold rounded transition-colors"
+              className="px-2.5 min-h-11 bg-[#F6F3F2] hover:bg-[#FFDBC9] text-[#6C2F00] font-semibold rounded transition-colors"
             >
               Camping
             </button>
@@ -248,15 +272,16 @@ export const TripPackingTab = ({ trip }) => {
       </form>
 
       {/* Category Filter Pills */}
-      <div className="flex items-center space-x-1.5 overflow-x-auto pb-2">
+      <div className="flex flex-wrap gap-2">
         {["all", ...categories].map((cat) => (
           <button
             key={cat}
             type="button"
+            aria-pressed={selectedCategory === cat}
             onClick={() => setSelectedCategory(cat)}
-            className={`px-3 py-1.5 text-xs font-semibold uppercase tracking-wider rounded-full transition-colors whitespace-nowrap ${
+            className={`px-3 min-h-11 text-sm font-medium rounded-full transition-colors whitespace-nowrap ${
               selectedCategory === cat
-                ? "bg-[#1C1B1B] text-white"
+                ? "bg-primary text-white"
                 : "bg-[#FFFFFF] text-[#54433A] border border-[#DAC2B6] hover:border-[#1C1B1B]"
             }`}
           >

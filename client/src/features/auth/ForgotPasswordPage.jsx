@@ -87,7 +87,7 @@ export const ForgotPasswordPage = () => {
             <form onSubmit={handleSubmit} className="space-y-6 pt-2">
               <div>
                 <label
-                  className="block text-xs font-semibold uppercase tracking-wider text-[#877369] mb-1"
+                  className="block text-sm font-medium text-on-surface-variant mb-1"
                   htmlFor="recovery-email"
                 >
                   Email Address
@@ -99,14 +99,14 @@ export const ForgotPasswordPage = () => {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="e.g. ananya@example.com"
-                  className="w-full bg-transparent border-0 border-b border-[#DAC2B6] py-3 text-base text-[#1C1B1B] placeholder-[#877369]/50 focus:ring-0 focus:border-[#6C2F00] transition-colors"
+                  className="w-full bg-transparent border-0 border-b border-[#DAC2B6] py-3 text-base text-[#1C1B1B] placeholder-[#76665d] focus:ring-0 focus:border-[#6C2F00] transition-colors"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full bg-[#6C2F00] text-white text-xs font-semibold uppercase tracking-widest py-4 px-8 rounded flex items-center justify-center gap-2 hover:bg-[#8B4513] transition-colors duration-300 shadow-sm disabled:opacity-50 cursor-pointer"
+                className="primary-action w-full mt-2"
               >
                 <span>{loading ? "Sending..." : "Send Recovery Link"}</span>
                 <ArrowRight className="w-4 h-4" />

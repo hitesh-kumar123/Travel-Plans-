@@ -1,27 +1,50 @@
 // routes/destinations.js
 const router = require("express").Router();
 const Destination = require("../models/Destination");
+const { trusted } = require("mongoose");
 
 const escape = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const zoneNames = {
   "North India": "Northern",
+  "North East India": "North Eastern",
   "South India": "Southern",
   "East India": "Eastern",
   "West India": "Western",
   "Central India": "Central",
 };
 
+// Search legacy spellings as well as the displayed state name.
+const statePattern = (value) =>
+  new RegExp(escape(value).replace(/maharash?tra/i, "maharash?tra"), "i");
+
 // Get all destinations with optional search, zone, city, state and pagination
 router.get("/", async (req, res) => {
   try {
-    const { city, state, type, zone, search, page, limit } = req.query;
-    let filter = {};
+    const { city, state, type, zone, search, page, limit, tab, ids } =
+      req.query;
+    const filter = {};
+    const popular = zone === "popular" || tab === "popular";
+    const order = popular ? { rating: -1, _id: 1 } : { _id: 1 };
+
+    if (popular) filter.rating = trusted({ $gte: 4.7 });
+    if (tab === "experiences") {
+      filter.significance =
+        /^(cultural|artistic|historical|architectural|archaeological|food|market)$/i;
+    }
+    if (ids !== undefined) {
+      const selected = String(ids)
+        .split(",")
+        .filter((id) => /^[a-f\d]{24}$/i.test(id));
+      filter._id = trusted({ $in: selected });
+    }
 
     if (city) filter.city = new RegExp(escape(city), "i");
-    if (state) filter.state = new RegExp(escape(state), "i");
+    if (state) filter.state = statePattern(state);
     if (type) filter.type = type;
     if (zone && zone !== "all" && zone !== "popular") {
-      filter.zone = new RegExp(escape(zoneNames[zone] || zone), "i");
+      filter.zone = Object.hasOwn(zoneNames, zone)
+        ? new RegExp("^" + zoneNames[zone] + "$", "i")
+        : new RegExp(escape(zone), "i");
     }
 
     if (search && search.trim()) {
@@ -31,7 +54,7 @@ router.get("/", async (req, res) => {
         { aliases: searchRegex },
         { type: searchRegex },
         { city: searchRegex },
-        { state: searchRegex },
+        { state: statePattern(search.trim()) },
         { zone: searchRegex },
       ];
     }
@@ -44,10 +67,7 @@ router.get("/", async (req, res) => {
 
       const [total, data] = await Promise.all([
         Destination.countDocuments(filter),
-        Destination.find(filter)
-          .sort({ _id: 1 })
-          .skip(skip)
-          .limit(itemsPerPage),
+        Destination.find(filter).sort(order).skip(skip).limit(itemsPerPage),
       ]);
 
       return res.json({
@@ -59,7 +79,7 @@ router.get("/", async (req, res) => {
       });
     }
 
-    const data = await Destination.find(filter).sort({ _id: 1 });
+    const data = await Destination.find(filter).sort(order);
     res.json(data);
   } catch (err) {
     console.error("Destinations fetch error:", err);
@@ -83,7 +103,7 @@ router.get("/search", async (req, res) => {
         { name: regex },
         { aliases: regex },
         { city: regex },
-        { state: regex },
+        { state: statePattern(trimmedQ) },
       ],
     })
       .sort({ _id: 1 })

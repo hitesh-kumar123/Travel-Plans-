@@ -1,9 +1,9 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { tripsApi } from "../../../services/api/tripsApi";
 import { getErrorMessage } from "../../../services/api/client";
 import Button from "../../../components/Button";
 import FormField from "../../../components/FormField";
-import { FileText, Save, CheckCircle2 } from "lucide-react";
+import { Save, CheckCircle2 } from "lucide-react";
 
 export const TripNotesTab = ({ trip, onTripUpdated }) => {
   const [description, setDescription] = useState(trip.description || "");
@@ -11,6 +11,9 @@ export const TripNotesTab = ({ trip, onTripUpdated }) => {
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
 
+  useEffect(() => {
+    setDescription(trip.description || "");
+  }, [trip.description]);
   const handleSave = async (e) => {
     e.preventDefault();
     setLoading(true);
@@ -58,17 +61,20 @@ export const TripNotesTab = ({ trip, onTripUpdated }) => {
         {saved && (
           <div className="p-3 bg-[#CDEACE]/50 text-xs text-[#2E4632] rounded flex items-center">
             <CheckCircle2 className="w-4 h-4 mr-2" />
-            Notes updated successfully in the sanctuary registry.
+            Notes saved.
           </div>
         )}
 
         <FormField
           as="textarea"
-          label="Expedition Notes & Reminders"
+          label="Private notes and reminders"
           name="notes"
           rows={8}
           value={description}
-          onChange={(e) => setDescription(e.target.value)}
+          onChange={(e) => {
+            setDescription(e.target.value);
+            setSaved(false);
+          }}
           placeholder="Write down flight PNRs, guide contact numbers, dress code rules for local temples, favorite sweetshops to try..."
         />
 

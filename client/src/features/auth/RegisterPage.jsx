@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { GoogleLogin } from "@react-oauth/google";
 import { useAuth } from "../../context/AuthContext";
 import { getErrorMessage } from "../../services/api/client";
@@ -12,10 +12,10 @@ export const RegisterPage = () => {
     password: "",
     confirmPassword: "",
   });
+  const { state } = useLocation();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const { register, googleLogin } = useAuth();
-  const navigate = useNavigate();
 
   const validatePassword = (pass) => {
     return /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).{8,}$/.test(pass);
@@ -56,7 +56,6 @@ export const RegisterPage = () => {
     setLoading(true);
     try {
       await register(name.trim(), email.trim(), password);
-      navigate("/my-journey", { replace: true });
     } catch (err) {
       setError(
         getErrorMessage(err, "Failed to create account. Please try again."),
@@ -76,7 +75,6 @@ export const RegisterPage = () => {
     setLoading(true);
     try {
       await googleLogin(credentialResponse.credential);
-      navigate("/my-journey", { replace: true });
     } catch (err) {
       setError(
         getErrorMessage(err, "Google sign in failed. Please try again."),
@@ -142,7 +140,7 @@ export const RegisterPage = () => {
           <form onSubmit={handleSubmit} className="flex flex-col gap-6">
             <div>
               <label
-                className="block text-xs font-semibold uppercase tracking-wider text-[#877369] mb-1"
+                className="block text-sm font-medium text-on-surface-variant mb-1"
                 htmlFor="name"
               >
                 Full Name
@@ -156,13 +154,13 @@ export const RegisterPage = () => {
                   setFormData({ ...formData, name: e.target.value })
                 }
                 placeholder="e.g. Vikramaditya Singh"
-                className="w-full bg-transparent border-0 border-b border-[#DAC2B6] py-3 text-base text-[#1C1B1B] placeholder-[#877369]/50 focus:ring-0 focus:border-[#6C2F00] transition-colors"
+                className="w-full bg-transparent border-0 border-b border-[#DAC2B6] py-3 text-base text-[#1C1B1B] placeholder-[#76665d] focus:ring-0 focus:border-[#6C2F00] transition-colors"
               />
             </div>
 
             <div>
               <label
-                className="block text-xs font-semibold uppercase tracking-wider text-[#877369] mb-1"
+                className="block text-sm font-medium text-on-surface-variant mb-1"
                 htmlFor="email"
               >
                 Email Address
@@ -176,13 +174,13 @@ export const RegisterPage = () => {
                   setFormData({ ...formData, email: e.target.value })
                 }
                 placeholder="e.g. vikram@example.com"
-                className="w-full bg-transparent border-0 border-b border-[#DAC2B6] py-3 text-base text-[#1C1B1B] placeholder-[#877369]/50 focus:ring-0 focus:border-[#6C2F00] transition-colors"
+                className="w-full bg-transparent border-0 border-b border-[#DAC2B6] py-3 text-base text-[#1C1B1B] placeholder-[#76665d] focus:ring-0 focus:border-[#6C2F00] transition-colors"
               />
             </div>
 
             <div>
               <label
-                className="block text-xs font-semibold uppercase tracking-wider text-[#877369] mb-1"
+                className="block text-sm font-medium text-on-surface-variant mb-1"
                 htmlFor="password"
               >
                 Password
@@ -196,7 +194,7 @@ export const RegisterPage = () => {
                   setFormData({ ...formData, password: e.target.value })
                 }
                 placeholder="••••••••"
-                className="w-full bg-transparent border-0 border-b border-[#DAC2B6] py-3 text-base text-[#1C1B1B] placeholder-[#877369]/50 focus:ring-0 focus:border-[#6C2F00] transition-colors"
+                className="w-full bg-transparent border-0 border-b border-[#DAC2B6] py-3 text-base text-[#1C1B1B] placeholder-[#76665d] focus:ring-0 focus:border-[#6C2F00] transition-colors"
               />
               <p className="text-[11px] text-[#877369] mt-1">
                 Min 8 chars, 1 uppercase, 1 lowercase, 1 number & 1 special
@@ -205,7 +203,7 @@ export const RegisterPage = () => {
 
             <div>
               <label
-                className="block text-xs font-semibold uppercase tracking-wider text-[#877369] mb-1"
+                className="block text-sm font-medium text-on-surface-variant mb-1"
                 htmlFor="confirmPassword"
               >
                 Confirm Password
@@ -219,14 +217,14 @@ export const RegisterPage = () => {
                   setFormData({ ...formData, confirmPassword: e.target.value })
                 }
                 placeholder="••••••••"
-                className="w-full bg-transparent border-0 border-b border-[#DAC2B6] py-3 text-base text-[#1C1B1B] placeholder-[#877369]/50 focus:ring-0 focus:border-[#6C2F00] transition-colors"
+                className="w-full bg-transparent border-0 border-b border-[#DAC2B6] py-3 text-base text-[#1C1B1B] placeholder-[#76665d] focus:ring-0 focus:border-[#6C2F00] transition-colors"
               />
             </div>
 
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-[#6C2F00] text-white text-xs font-semibold uppercase tracking-widest py-4 px-8 rounded flex items-center justify-center gap-2 hover:bg-[#8B4513] transition-colors duration-300 shadow-sm disabled:opacity-50 mt-2 cursor-pointer"
+              className="primary-action w-full mt-2"
             >
               <span>{loading ? "Creating Account..." : "Create Account"}</span>
               <ArrowRight className="w-4 h-4" />
@@ -260,6 +258,7 @@ export const RegisterPage = () => {
             Already have an account?{" "}
             <Link
               to="/login"
+              state={state}
               className="font-semibold text-[#6C2F00] hover:underline ml-1"
             >
               Log In

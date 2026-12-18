@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Link, useNavigate, useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { GoogleLogin } from "@react-oauth/google";
 import { useAuth } from "../../context/AuthContext";
 import { getErrorMessage } from "../../services/api/client";
@@ -8,13 +8,10 @@ import { ArrowRight, AlertCircle, MapPin } from "lucide-react";
 export const LoginPage = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const { state } = useLocation();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const { login, googleLogin } = useAuth();
-  const navigate = useNavigate();
-  const location = useLocation();
-
-  const from = location.state?.from?.pathname || "/my-journey";
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -28,7 +25,6 @@ export const LoginPage = () => {
     setLoading(true);
     try {
       await login(email.trim(), password);
-      navigate(from, { replace: true });
     } catch (err) {
       setError(
         getErrorMessage(
@@ -51,7 +47,6 @@ export const LoginPage = () => {
     setLoading(true);
     try {
       await googleLogin(credentialResponse.credential);
-      navigate(from, { replace: true });
     } catch (err) {
       setError(
         getErrorMessage(err, "Google sign in failed. Please try again."),
@@ -78,7 +73,7 @@ export const LoginPage = () => {
         <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent" />
         <div className="absolute bottom-16 left-16 text-white flex flex-col gap-2 z-10 max-w-md">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#FFB68C]">
-            Featured Sanctuary
+            Featured destination
           </p>
           <h2 className="font-serif text-4xl lg:text-5xl font-bold">
             Lake Pichola, Udaipur
@@ -118,7 +113,7 @@ export const LoginPage = () => {
           <form onSubmit={handleSubmit} className="flex flex-col gap-6">
             <div>
               <label
-                className="block text-xs font-semibold uppercase tracking-wider text-[#877369] mb-1"
+                className="block text-sm font-medium text-on-surface-variant mb-1"
                 htmlFor="login-email"
               >
                 Email Address
@@ -130,14 +125,14 @@ export const LoginPage = () => {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="e.g. ananya@example.com"
-                className="w-full bg-transparent border-0 border-b border-[#DAC2B6] py-3 text-base text-[#1C1B1B] placeholder-[#877369]/50 focus:ring-0 focus:border-[#6C2F00] transition-colors"
+                className="w-full bg-transparent border-0 border-b border-[#DAC2B6] py-3 text-base text-[#1C1B1B] placeholder-[#76665d] focus:ring-0 focus:border-[#6C2F00] transition-colors"
               />
             </div>
 
             <div>
               <div className="flex items-center justify-between mb-1">
                 <label
-                  className="block text-xs font-semibold uppercase tracking-wider text-[#877369]"
+                  className="block text-sm font-medium text-on-surface-variant"
                   htmlFor="login-password"
                 >
                   Password
@@ -156,14 +151,14 @@ export const LoginPage = () => {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full bg-transparent border-0 border-b border-[#DAC2B6] py-3 text-base text-[#1C1B1B] placeholder-[#877369]/50 focus:ring-0 focus:border-[#6C2F00] transition-colors"
+                className="w-full bg-transparent border-0 border-b border-[#DAC2B6] py-3 text-base text-[#1C1B1B] placeholder-[#76665d] focus:ring-0 focus:border-[#6C2F00] transition-colors"
               />
             </div>
 
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-[#6C2F00] text-white text-xs font-semibold uppercase tracking-widest py-4 px-8 rounded flex items-center justify-center gap-2 hover:bg-[#8B4513] transition-colors duration-300 shadow-sm disabled:opacity-50 mt-2 cursor-pointer"
+              className="primary-action w-full mt-2"
             >
               <span>{loading ? "Signing In..." : "Log In"}</span>
               <ArrowRight className="w-4 h-4" />
@@ -197,6 +192,7 @@ export const LoginPage = () => {
             Don't have an account yet?{" "}
             <Link
               to="/register"
+              state={state}
               className="font-semibold text-[#6C2F00] hover:underline ml-1"
             >
               Create Account

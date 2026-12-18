@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from "react";
+import { dailyForecast } from "../../../services/forecast";
+import React, { useState, useEffect, useCallback } from "react";
 import { weatherApi } from "../../../services/api/weatherApi";
 import { getErrorMessage } from "../../../services/api/client";
 import LoadingState from "../../../components/LoadingState";
 import Button from "../../../components/Button";
-import { CloudSun, Wind, Droplets, Thermometer, Calendar } from "lucide-react";
+import { CloudSun, Wind, Droplets } from "lucide-react";
 
 export const TripWeatherTab = ({ trip }) => {
   const city = trip.destinationCity || trip.destination;
@@ -12,7 +13,7 @@ export const TripWeatherTab = ({ trip }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  const fetchWeather = async () => {
+  const fetchWeather = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -20,24 +21,28 @@ export const TripWeatherTab = ({ trip }) => {
         weatherApi.getCurrent(city),
         weatherApi.getForecast(city),
       ]);
+      if (!Number.isFinite(curRes.data?.temperature))
+        throw new Error("Weather unavailable");
       setCurrent(curRes.data);
-      setForecast(foreRes.data?.forecast || []);
+      setForecast(
+        dailyForecast(foreRes.data?.forecast, foreRes.data?.timezone),
+      );
     } catch (err) {
       console.warn("Weather fetch error:", err);
       setError(
         getErrorMessage(
           err,
-          `Could not fetch live weather forecast for ${city}. Verify WEATHER_API_KEY in backend.`,
+          `Could not fetch live weather forecast for ${city}. Please try again later.`,
         ),
       );
     } finally {
       setLoading(false);
     }
-  };
+  }, [city]);
 
   useEffect(() => {
     if (city) fetchWeather();
-  }, [city]);
+  }, [city, fetchWeather]);
 
   return (
     <div className="space-y-10">
@@ -50,15 +55,12 @@ export const TripWeatherTab = ({ trip }) => {
           Weather Forecast for {city}
         </h3>
         <p className="text-xs text-[#54433A] mt-1">
-          Live meteorological reports from OpenWeather to help you pack
-          accurately.
+          Check the forecast before you pack.
         </p>
       </div>
 
       {loading ? (
-        <LoadingState
-          message={`Observing atmospheric conditions in ${city}...`}
-        />
+        <LoadingState message={`Loading weather for ${city}...`} />
       ) : error ? (
         <div className="p-8 bg-[#FFDAD6]/30 border border-[#BA1A1A]/30 rounded text-center">
           <p className="text-xs font-semibold text-[#BA1A1A]">{error}</p>
@@ -68,7 +70,7 @@ export const TripWeatherTab = ({ trip }) => {
             className="mt-4"
             onClick={fetchWeather}
           >
-            Retry Weather Sync
+            Try again
           </Button>
         </div>
       ) : current ? (
@@ -130,23 +132,17 @@ export const TripWeatherTab = ({ trip }) => {
           {forecast.length > 0 && (
             <div className="space-y-4">
               <h4 className="font-serif text-xl font-bold text-[#1C1B1B]">
-                5-Day Forecast Intervals
+                Daily forecast · local time
               </h4>
 
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
-                {forecast.slice(0, 10).map((item, idx) => (
+                {forecast.map((item, idx) => (
                   <div
                     key={idx}
                     className="p-4 bg-[#FFFFFF] border border-[#E5E2E1] rounded text-center space-y-2 shadow-xs"
                   >
                     <div className="text-[11px] font-semibold text-[#877369]">
-                      {item.date
-                        ? new Date(item.date).toLocaleDateString("en-IN", {
-                            weekday: "short",
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })
-                        : "Interval"}
+                      {item.label}
                     </div>
 
                     {item.icon && (
@@ -161,7 +157,7 @@ export const TripWeatherTab = ({ trip }) => {
                       {Math.round(item.temperature)}°C
                     </div>
 
-                    <p className="text-[10px] capitalize text-[#54433A] truncate">
+                    <p className="text-xs capitalize text-on-surface-variant">
                       {item.description}
                     </p>
                   </div>

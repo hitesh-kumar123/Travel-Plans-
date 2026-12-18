@@ -37,19 +37,11 @@ const TEMPLATES = {
 // GET /api/packing/:tripId
 exports.getPackingList = async (req, res) => {
   try {
-    let list = await PackingList.findOne({
+    const list = await PackingList.findOne({
       trip: req.params.tripId,
       user: req.user.id,
     });
-    if (!list) {
-      // Auto-create empty list on first access
-      list = await PackingList.create({
-        trip: req.params.tripId,
-        user: req.user.id,
-        items: [],
-      });
-    }
-    res.json(list);
+    res.json(list || { trip: req.params.tripId, items: [] });
   } catch (err) {
     res.status(500).json({ message: "Server error", error: err.message });
   }
@@ -92,7 +84,7 @@ exports.addItem = async (req, res) => {
           },
         },
       },
-      { new: true, upsert: true },
+      { new: true, upsert: true, runValidators: true },
     );
 
     res.json(updatedList);
@@ -142,7 +134,9 @@ exports.deleteItem = async (req, res) => {
 exports.applyTemplate = async (req, res) => {
   try {
     const { template } = req.body; // "beach" | "business" | "camping"
-    const items = TEMPLATES[template];
+    const items = Object.hasOwn(TEMPLATES, template)
+      ? TEMPLATES[template]
+      : null;
     if (!items)
       return res.status(400).json({ message: "Invalid template name" });
 
@@ -186,7 +180,7 @@ exports.clearAll = async (req, res) => {
       { $set: { items: [] } },
       { new: true },
     );
-    res.json(list);
+    res.json(list || { items: [] });
   } catch (err) {
     res.status(500).json({ message: "Server error", error: err.message });
   }

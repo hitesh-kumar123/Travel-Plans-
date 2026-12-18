@@ -79,6 +79,7 @@ const UserSchema = new mongoose.Schema(
       type: String,
       default: null,
     },
+    savedPlaces: [{ type: mongoose.Schema.Types.ObjectId, ref: "Destination" }],
     baseCurrency: {
       type: String,
       default: "INR",
@@ -129,6 +130,12 @@ UserSchema.methods.verifyPassword = async function (
   candidatePassword,
   { upgradeLegacy = false } = {},
 ) {
+  if (
+    typeof candidatePassword !== "string" ||
+    !candidatePassword ||
+    !this.password
+  )
+    return false;
   if (!isBcryptHash(this.password)) {
     const isMatch = this.password === candidatePassword;
     if (isMatch && upgradeLegacy) {

@@ -1,6 +1,12 @@
 const Expense = require("../models/Expense");
 const Trip = require("../models/Trip");
 
+function withinTrip(date, trip) {
+  return (
+    date >= trip.startDate && date.getTime() < trip.endDate.getTime() + 86400000
+  );
+}
+
 // Get all expenses for a user (across all trips) - for analytics
 exports.getAllUserExpenses = async (req, res) => {
   try {
@@ -11,7 +17,7 @@ exports.getAllUserExpenses = async (req, res) => {
     const [expenses, total] = await Promise.all([
       Expense.find({ user: req.user.id })
         .populate("trip", "destination startDate endDate")
-        .sort({ date: -1 })
+        .sort({ date: -1, _id: 1 })
         .skip(skip)
         .limit(limit),
       Expense.countDocuments({ user: req.user.id }),
@@ -45,8 +51,8 @@ exports.createExpense = async (req, res) => {
     }
 
     // Validate amount: must be a positive number
-    const parsedAmount = parseFloat(amount);
-    if (isNaN(parsedAmount) || parsedAmount <= 0) {
+    const parsedAmount = Number(amount);
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
       return res
         .status(400)
         .json({ msg: "Amount must be a positive number greater than zero." });
@@ -68,10 +74,7 @@ exports.createExpense = async (req, res) => {
         msg: "Invalid expense date.",
       });
     }
-    if (
-      expenseDate < tripExists.startDate ||
-      expenseDate > tripExists.endDate
-    ) {
+    if (!withinTrip(expenseDate, tripExists)) {
       return res.status(400).json({
         msg: `Expense date must be between ${tripExists.startDate.toDateString()} and ${tripExists.endDate.toDateString()}.`,
       });
@@ -89,6 +92,8 @@ exports.createExpense = async (req, res) => {
     const expense = await newExpense.save();
     res.json(expense);
   } catch (err) {
+    if (err.name === "ValidationError")
+      return res.status(400).json({ msg: "Check your expense details." });
     console.error(err.message);
     res.status(500).send("Server error");
   }
@@ -114,7 +119,10 @@ exports.getTripExpenses = async (req, res) => {
     const skip = (page - 1) * limit;
 
     const [expenses, total] = await Promise.all([
-      Expense.find({ trip: tripId }).sort({ date: -1 }).skip(skip).limit(limit),
+      Expense.find({ trip: tripId })
+        .sort({ date: -1, _id: 1 })
+        .skip(skip)
+        .limit(limit),
       Expense.countDocuments({ trip: tripId }),
     ]);
 
@@ -185,8 +193,8 @@ exports.updateExpense = async (req, res) => {
 
     // Validate amount if provided: must be a positive number
     if (amount !== undefined) {
-      const parsedAmount = parseFloat(amount);
-      if (isNaN(parsedAmount) || parsedAmount <= 0) {
+      const parsedAmount = Number(amount);
+      if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
         return res
           .status(400)
           .json({ msg: "Amount must be a positive number greater than zero." });
@@ -195,10 +203,10 @@ exports.updateExpense = async (req, res) => {
 
     // Build expense object
     const expenseFields = {};
-    if (amount !== undefined) expenseFields.amount = parseFloat(amount);
+    if (amount !== undefined) expenseFields.amount = Number(amount);
     if (currency) expenseFields.currency = currency;
     if (category) expenseFields.category = category;
-    if (description) expenseFields.description = description;
+    if (description !== undefined) expenseFields.description = description;
     if (date) {
       const expenseDate = new Date(date);
 
@@ -208,7 +216,7 @@ exports.updateExpense = async (req, res) => {
         });
       }
 
-      if (expenseDate < trip.startDate || expenseDate > trip.endDate) {
+      if (!withinTrip(expenseDate, trip)) {
         return res.status(400).json({
           msg: `Expense date must be between ${trip.startDate.toDateString()} and ${trip.endDate.toDateString()}.`,
         });
@@ -220,7 +228,7 @@ exports.updateExpense = async (req, res) => {
     expense = await Expense.findOneAndUpdate(
       { _id: req.params.id, user: req.user.id },
       { $set: expenseFields },
-      { new: true },
+      { new: true, runValidators: true },
     );
 
     if (!expense) {
@@ -229,6 +237,8 @@ exports.updateExpense = async (req, res) => {
 
     res.json(expense);
   } catch (err) {
+    if (err.name === "ValidationError")
+      return res.status(400).json({ msg: "Check your expense details." });
     console.error(err.message);
     if (err.kind === "ObjectId") {
       return res.status(403).json({ message: "Access denied" });

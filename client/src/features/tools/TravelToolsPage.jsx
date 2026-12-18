@@ -1,9 +1,10 @@
+import { dailyForecast } from "../../services/forecast";
+import { fetchRates as loadRates } from "../../services/tripBudget";
 import React, { useState, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import { translatorApi } from "../../services/api/translatorApi";
 import { weatherApi } from "../../services/api/weatherApi";
 import { getErrorMessage } from "../../services/api/client";
-import SectionHeading from "../../components/SectionHeading";
 import Button from "../../components/Button";
 import FormField from "../../components/FormField";
 import LoadingState from "../../components/LoadingState";
@@ -15,14 +16,13 @@ import {
   Copy,
   CheckCircle,
   Search,
-  Wind,
-  Droplets,
-  Volume2,
 } from "lucide-react";
 
 export const TravelToolsPage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = searchParams.get("tab") || "translator";
+  const activeTab = ["weather", "currency"].includes(searchParams.get("tab"))
+    ? searchParams.get("tab")
+    : "translator";
 
   // ── TRANSLATOR STATE ──
   const [languages, setLanguages] = useState([]);
@@ -72,24 +72,26 @@ export const TravelToolsPage = () => {
 
   // Fetch Frankfurter Currency rates
   useEffect(() => {
+    if (activeTab !== "currency") return;
+    const controller = new AbortController();
     const fetchRates = async () => {
+      setRates({});
       setRatesLoading(true);
       try {
-        const res = await fetch(
-          `https://api.frankfurter.dev/v1/latest?base=${fromCurrency}`,
-        );
-        const data = await res.json();
-        if (data?.rates) {
+        const data = await loadRates(fromCurrency, controller.signal);
+        if (!controller.signal.aborted && data?.rates) {
           setRates({ ...data.rates, [fromCurrency]: 1 });
         }
       } catch (err) {
-        console.warn("Currency rate fetch error:", err);
+        if (!controller.signal.aborted)
+          console.warn("Currency rate fetch error:", err);
       } finally {
-        setRatesLoading(false);
+        if (!controller.signal.aborted) setRatesLoading(false);
       }
     };
     fetchRates();
-  }, [fromCurrency]);
+    return () => controller.abort();
+  }, [fromCurrency, activeTab]);
 
   // Recalculate currency conversion
   useEffect(() => {
@@ -106,6 +108,8 @@ export const TravelToolsPage = () => {
     if (e) e.preventDefault();
     if (!inputText.trim()) return;
 
+    setTranslatedText("");
+    setDetectedLang("");
     setTransLoading(true);
     setTransError("");
     try {
@@ -130,13 +134,21 @@ export const TravelToolsPage = () => {
     const temp = sourceLang;
     setSourceLang(targetLang);
     setTargetLang(temp);
-    setInputText(translatedText);
-    setTranslatedText(inputText);
+    if (translatedText) {
+      setInputText(translatedText);
+      setTranslatedText(inputText);
+    }
+    setDetectedLang("");
   };
 
-  const handleCopyTranslation = () => {
+  const handleCopyTranslation = async () => {
     if (translatedText) {
-      navigator.clipboard.writeText(translatedText);
+      try {
+        await navigator.clipboard.writeText(translatedText);
+      } catch {
+        setTransError("Select the translated text and copy it manually.");
+        return;
+      }
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     }
@@ -152,13 +164,17 @@ export const TravelToolsPage = () => {
         weatherApi.getCurrent(loc.trim()),
         weatherApi.getForecast(loc.trim()),
       ]);
+      if (!Number.isFinite(curRes.data?.temperature))
+        throw new Error("Weather unavailable");
       setCurrentWeather(curRes.data);
-      setForecast(foreRes.data?.forecast || []);
+      setForecast(
+        dailyForecast(foreRes.data?.forecast, foreRes.data?.timezone),
+      );
     } catch (err) {
       setWeatherError(
         getErrorMessage(
           err,
-          `Could not load weather for "${loc}". Please verify city name or API configuration.`,
+          `Could not load weather for "${loc}". Check the city name or try again later.`,
         ),
       );
       setCurrentWeather(null);
@@ -185,26 +201,23 @@ export const TravelToolsPage = () => {
     <div className="min-h-screen bg-[#FCF9F8] pt-28 pb-20">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Header */}
-        <div className="text-center max-w-2xl mx-auto mb-10">
-          <span className="text-xs font-semibold uppercase tracking-[0.2em] text-[#6C2F00] mb-2 block">
-            Field Utilities
-          </span>
+        <div className="text-center max-w-2xl mx-auto mb-6">
           <h1 className="font-serif text-4xl sm:text-5xl font-bold text-[#1C1B1B]">
             Travel Tools
           </h1>
-          <p className="mt-2 text-xs sm:text-sm text-[#54433A]">
-            Essential utilities designed to navigate local conversations,
-            atmospheric forecasts, and currency conversions.
+          <p className="mt-3 text-sm text-[#54433A]">
+            Translate a phrase, check the weather or convert currency.
           </p>
         </div>
 
         {/* Tab Switcher */}
-        <div className="flex justify-center mb-12">
-          <div className="inline-flex p-1 bg-[#F0EDED] rounded border border-[#DAC2B6]/60">
+        <div className="flex justify-center mb-7">
+          <div className="grid grid-cols-3 w-full max-w-md p-1 bg-[#F0EDED] rounded-xl border border-[#DAC2B6]/60">
             <button
               type="button"
+              aria-pressed={activeTab === "translator"}
               onClick={() => setSearchParams({ tab: "translator" })}
-              className={`flex items-center space-x-2 px-6 py-2 text-xs font-semibold uppercase tracking-wider rounded transition-all ${
+              className={`flex flex-col sm:flex-row justify-center items-center gap-1.5 min-h-11 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-colors ${
                 activeTab === "translator"
                   ? "bg-[#FFFFFF] text-[#6C2F00] shadow-sm"
                   : "text-[#54433A] hover:text-[#1C1B1B]"
@@ -216,8 +229,9 @@ export const TravelToolsPage = () => {
 
             <button
               type="button"
+              aria-pressed={activeTab === "weather"}
               onClick={() => setSearchParams({ tab: "weather" })}
-              className={`flex items-center space-x-2 px-6 py-2 text-xs font-semibold uppercase tracking-wider rounded transition-all ${
+              className={`flex flex-col sm:flex-row justify-center items-center gap-1.5 min-h-11 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-colors ${
                 activeTab === "weather"
                   ? "bg-[#FFFFFF] text-[#6C2F00] shadow-sm"
                   : "text-[#54433A] hover:text-[#1C1B1B]"
@@ -229,8 +243,9 @@ export const TravelToolsPage = () => {
 
             <button
               type="button"
+              aria-pressed={activeTab === "currency"}
               onClick={() => setSearchParams({ tab: "currency" })}
-              className={`flex items-center space-x-2 px-6 py-2 text-xs font-semibold uppercase tracking-wider rounded transition-all ${
+              className={`flex flex-col sm:flex-row justify-center items-center gap-1.5 min-h-11 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-colors ${
                 activeTab === "currency"
                   ? "bg-[#FFFFFF] text-[#6C2F00] shadow-sm"
                   : "text-[#54433A] hover:text-[#1C1B1B]"
@@ -245,17 +260,22 @@ export const TravelToolsPage = () => {
         {/* ── 1. TRANSLATOR TOOL ── */}
         {activeTab === "translator" && (
           <div className="max-w-4xl mx-auto space-y-6">
-            <div className="bg-[#FFFFFF] border border-[#DAC2B6] rounded-md shadow-sm p-6 sm:p-8 space-y-6">
+            <div className="bg-[#FFFFFF] border border-[#DAC2B6] rounded-2xl shadow-sm p-6 sm:p-8 space-y-6">
               {/* Language Selection Header */}
               <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pb-4 border-b border-[#F0EDED]">
                 <div className="w-full sm:w-5/12">
-                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#877369] mb-1">
+                  <label className="block text-sm font-medium text-on-surface-variant mb-1">
                     Source Language
                   </label>
                   <select
                     value={sourceLang}
-                    onChange={(e) => setSourceLang(e.target.value)}
-                    className="w-full py-2 px-3 bg-[#F6F3F2] border border-[#DAC2B6] rounded text-xs font-semibold text-[#1C1B1B] focus:outline-none focus:border-[#6C2F00]"
+                    disabled={transLoading}
+                    onChange={(e) => {
+                      setTranslatedText("");
+                      setDetectedLang("");
+                      setSourceLang(e.target.value);
+                    }}
+                    className="w-full py-2 px-3 min-h-11 bg-[#F6F3F2] border border-[#DAC2B6] rounded-lg text-sm font-semibold text-[#1C1B1B] focus:outline-none focus:border-[#6C2F00]"
                   >
                     <option value="auto">Auto Detect Language</option>
                     {languages
@@ -279,13 +299,18 @@ export const TravelToolsPage = () => {
                 </button>
 
                 <div className="w-full sm:w-5/12">
-                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#877369] mb-1">
+                  <label className="block text-sm font-medium text-on-surface-variant mb-1">
                     Target Language
                   </label>
                   <select
                     value={targetLang}
-                    onChange={(e) => setTargetLang(e.target.value)}
-                    className="w-full py-2 px-3 bg-[#F6F3F2] border border-[#DAC2B6] rounded text-xs font-semibold text-[#1C1B1B] focus:outline-none focus:border-[#6C2F00]"
+                    disabled={transLoading}
+                    onChange={(e) => {
+                      setTranslatedText("");
+                      setDetectedLang("");
+                      setTargetLang(e.target.value);
+                    }}
+                    className="w-full py-2 px-3 min-h-11 bg-[#F6F3F2] border border-[#DAC2B6] rounded-lg text-sm font-semibold text-[#1C1B1B] focus:outline-none focus:border-[#6C2F00]"
                   >
                     {languages
                       .filter((l) => l.code !== "auto")
@@ -311,7 +336,12 @@ export const TravelToolsPage = () => {
                   <textarea
                     rows={6}
                     value={inputText}
-                    onChange={(e) => setInputText(e.target.value)}
+                    disabled={transLoading}
+                    onChange={(e) => {
+                      setTranslatedText("");
+                      setDetectedLang("");
+                      setInputText(e.target.value);
+                    }}
                     placeholder="Enter text or phrases to translate (e.g., 'Where is the main palace entrance?' or 'How much is the ticket?')..."
                     className="w-full p-4 bg-[#FCF9F8] border border-[#DAC2B6] rounded text-sm text-[#1C1B1B] placeholder-[#877369]/70 focus:outline-none focus:border-[#6C2F00] resize-y"
                     maxLength={5000}
@@ -386,7 +416,7 @@ export const TravelToolsPage = () => {
                 e.preventDefault();
                 fetchWeather(weatherQuery);
               }}
-              className="bg-[#FFFFFF] p-4 border border-[#DAC2B6] rounded-md shadow-sm flex flex-col sm:flex-row gap-3"
+              className="bg-[#FFFFFF] p-4 border border-[#DAC2B6] rounded-2xl shadow-sm flex flex-col sm:flex-row gap-3"
             >
               <div className="relative flex-1 flex items-center px-2">
                 <Search className="w-4 h-4 text-[#877369] mr-2" />
@@ -416,7 +446,7 @@ export const TravelToolsPage = () => {
             ) : currentWeather ? (
               <div className="space-y-6">
                 {/* Current Weather Card */}
-                <div className="bg-[#FFFFFF] p-8 sm:p-10 border border-[#DAC2B6] rounded-md shadow-sm flex flex-col sm:flex-row items-center justify-between gap-6">
+                <div className="bg-[#FFFFFF] p-5 sm:p-10 border border-[#DAC2B6] rounded-2xl shadow-sm flex flex-col sm:flex-row items-center justify-between gap-6">
                   <div className="flex items-center space-x-6">
                     {currentWeather.icon && (
                       <img
@@ -465,24 +495,16 @@ export const TravelToolsPage = () => {
                 {forecast.length > 0 && (
                   <div className="space-y-4">
                     <h4 className="font-serif text-xl font-bold text-[#1C1B1B]">
-                      5-Day Forecast Intervals
+                      Daily forecast · local time
                     </h4>
                     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
-                      {forecast.slice(0, 10).map((item, idx) => (
+                      {forecast.map((item, idx) => (
                         <div
                           key={idx}
                           className="p-4 bg-[#FFFFFF] border border-[#E5E2E1] rounded text-center space-y-1.5 shadow-xs"
                         >
                           <span className="text-[11px] font-semibold text-[#877369]">
-                            {item.date
-                              ? new Date(item.date).toLocaleDateString(
-                                  "en-IN",
-                                  {
-                                    weekday: "short",
-                                    hour: "2-digit",
-                                  },
-                                )
-                              : "—"}
+                            {item.label}
                           </span>
                           {item.icon && (
                             <img
@@ -494,7 +516,7 @@ export const TravelToolsPage = () => {
                           <div className="font-serif text-base font-bold text-[#1C1B1B]">
                             {Math.round(item.temperature)}°C
                           </div>
-                          <p className="text-[10px] capitalize text-[#54433A] truncate">
+                          <p className="text-xs capitalize text-on-surface-variant">
                             {item.description}
                           </p>
                         </div>
@@ -510,12 +532,12 @@ export const TravelToolsPage = () => {
         {/* ── 3. CURRENCY CONVERTER TOOL ── */}
         {activeTab === "currency" && (
           <div className="max-w-xl mx-auto">
-            <div className="bg-[#FFFFFF] p-8 sm:p-10 border border-[#DAC2B6] rounded-md shadow-sm space-y-6">
+            <div className="bg-[#FFFFFF] p-5 sm:p-10 border border-[#DAC2B6] rounded-2xl shadow-sm space-y-6">
               <span className="text-xs font-semibold uppercase tracking-[0.15em] text-[#6C2F00] block">
                 Live Exchange Rates (Frankfurter)
               </span>
               <h3 className="font-serif text-2xl font-bold text-[#1C1B1B]">
-                Currency Conversion Sanctuary
+                Currency converter
               </h3>
 
               <div className="space-y-4">
@@ -567,10 +589,15 @@ export const TravelToolsPage = () => {
                 </div>
               </div>
 
-              {/* Conversion Result Display */}
+              {!ratesLoading && !rates[toCurrency] && (
+                <p role="alert" className="text-sm text-error">
+                  Exchange rate unavailable. Try another currency or check again
+                  later.
+                </p>
+              )}
               <div className="pt-6 border-t border-[#F0EDED] bg-[#F6F3F2] p-6 rounded text-center">
                 <span className="text-xs uppercase font-semibold text-[#877369]">
-                  Converted Estimated Value
+                  Estimated amount
                 </span>
                 <p className="font-serif text-3xl sm:text-4xl font-extrabold text-[#6C2F00] mt-1">
                   {ratesLoading
@@ -579,7 +606,7 @@ export const TravelToolsPage = () => {
                       ? `${toCurrency} ${Number(convertedResult).toLocaleString()}`
                       : "—"}
                 </p>
-                <p className="text-[10px] text-[#877369] mt-2">
+                <p className="text-xs text-on-surface-variant mt-2">
                   1 {fromCurrency} = {rates[toCurrency] || "—"} {toCurrency}
                 </p>
               </div>

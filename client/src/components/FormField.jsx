@@ -15,7 +15,7 @@ export const FormField = forwardRef(
       disabled = false,
       className = "",
       inputClassName = "",
-      variant = "ghost",
+      variant: _variant = "ghost",
       icon: Icon,
       rightElement,
       as = "input",
@@ -24,14 +24,12 @@ export const FormField = forwardRef(
     },
     ref,
   ) => {
-    const Component = as;
-
     return (
       <div className={`w-full flex flex-col ${className}`}>
         {label && (
           <label
             htmlFor={name}
-            className="block text-xs font-semibold uppercase tracking-[0.1em] text-[#54433A] mb-1.5"
+            className="block text-sm font-medium text-on-surface-variant mb-1.5"
           >
             {label}
             {required && <span className="text-[#BA1A1A] ml-1">*</span>}
@@ -54,6 +52,7 @@ export const FormField = forwardRef(
               onChange={onChange}
               placeholder={placeholder}
               disabled={disabled}
+              required={required}
               rows={rows}
               className={`w-full py-2.5 bg-transparent border-b transition-colors resize-y font-sans text-sm text-[#1C1B1B] placeholder-[#877369]/60 focus:outline-none ${
                 error
@@ -72,6 +71,7 @@ export const FormField = forwardRef(
               onChange={onChange}
               placeholder={placeholder}
               disabled={disabled}
+              required={required}
               className={`w-full py-2.5 bg-transparent border-b transition-colors font-sans text-sm text-[#1C1B1B] placeholder-[#877369]/60 focus:outline-none ${
                 error
                   ? "border-[#BA1A1A] focus:border-[#BA1A1A]"

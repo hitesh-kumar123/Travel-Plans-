@@ -10,10 +10,7 @@ export const ProtectedRoute = ({ children }) => {
   if (loading) {
     return (
       <div className="min-h-screen bg-[#FCF9F8] pt-32">
-        <LoadingState
-          message="Authenticating sanctuary credentials..."
-          fullPage
-        />
+        <LoadingState message="Checking your sign-in..." fullPage />
       </div>
     );
   }

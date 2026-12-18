@@ -7,16 +7,7 @@ import Badge from "../../components/Badge";
 import Button from "../../components/Button";
 import LoadingState from "../../components/LoadingState";
 import ErrorState from "../../components/ErrorState";
-import {
-  Calendar,
-  MapPin,
-  Building,
-  Plane,
-  Compass,
-  ArrowRight,
-  Globe,
-  Share2,
-} from "lucide-react";
+import { Calendar, MapPin, ArrowRight, Globe } from "lucide-react";
 
 export const SharedTripPage = () => {
   const { token } = useParams();
@@ -80,11 +71,7 @@ export const SharedTripPage = () => {
     startDate,
     endDate,
     status,
-    budget,
-    description,
     activities = [],
-    accommodation,
-    transportation,
     images = [],
   } = trip;
 
@@ -101,20 +88,20 @@ export const SharedTripPage = () => {
   return (
     <div className="min-h-screen bg-[#FCF9F8] pb-24">
       {/* Hero Banner */}
-      <div className="relative h-72 sm:h-96 w-full overflow-hidden bg-[#1C1B1B]">
+      <div className="relative min-h-80 sm:min-h-96 flex items-end pt-32 w-full overflow-hidden bg-[#1C1B1B]">
         <PlaceImage
           images={images}
           loading="eager"
           alt={destination}
-          className="w-full h-full object-cover object-center"
+          className="absolute inset-0 w-full h-full object-cover object-center"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-[#1C1B1B]/90 via-[#1C1B1B]/50 to-transparent" />
 
-        <div className="absolute bottom-8 left-4 sm:left-8 right-4 sm:right-8 max-w-7xl mx-auto text-white">
-          <div className="flex items-center space-x-2 mb-2">
+        <div className="relative min-w-0 w-full p-4 pb-8 sm:p-8 max-w-7xl mx-auto text-white">
+          <div className="flex flex-wrap items-center gap-2 mb-2">
             <Badge variant="terracotta" size="xs">
               <Globe className="w-3 h-3 mr-1" />
-              Shared Journey Itinerary
+              Shared trip
             </Badge>
             <Badge variant={status} size="xs" className="capitalize">
               {status}
@@ -122,7 +109,7 @@ export const SharedTripPage = () => {
           </div>
 
           <h1 className="font-serif text-3xl sm:text-5xl font-bold leading-tight">
-            Expedition to {destination}
+            {destination}
           </h1>
 
           <div className="flex items-center text-xs sm:text-sm text-[#FFB68C] mt-2 space-x-2">
@@ -136,21 +123,6 @@ export const SharedTripPage = () => {
 
       {/* Main Content */}
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 space-y-12">
-        {/* Description / Story */}
-        {description && (
-          <div className="bg-[#FFFFFF] p-8 sm:p-10 border border-[#E5E2E1] rounded-md shadow-xs space-y-3">
-            <span className="text-xs font-semibold uppercase tracking-[0.15em] text-[#6C2F00] block">
-              Travel Vision & Notes
-            </span>
-            <h3 className="font-serif text-2xl font-bold text-[#1C1B1B]">
-              About This Itinerary
-            </h3>
-            <p className="text-sm text-[#54433A] leading-relaxed whitespace-pre-line font-sans">
-              {description}
-            </p>
-          </div>
-        )}
-
         {/* Daily Itinerary Activities Timeline */}
         {activities.length > 0 && (
           <div className="bg-[#FFFFFF] p-8 sm:p-10 border border-[#E5E2E1] rounded-md shadow-xs space-y-6">
@@ -170,6 +142,8 @@ export const SharedTripPage = () => {
                       <Calendar className="w-3.5 h-3.5 mr-1" />
                       <span>
                         {act.date ? formatDate(act.date) : "Planned Stop"}
+                        {act.time && " · " + act.time}
+                        {act.duration && " · " + act.duration + " min"}
                       </span>
                     </div>
                     <h4 className="font-serif text-lg font-bold text-[#1C1B1B]">
@@ -181,11 +155,6 @@ export const SharedTripPage = () => {
                         <span>{act.location}</span>
                       </div>
                     )}
-                    {act.notes && (
-                      <p className="text-xs text-[#54433A] pt-1 leading-relaxed">
-                        {act.notes}
-                      </p>
-                    )}
                   </div>
                 </div>
               ))}
@@ -193,58 +162,11 @@ export const SharedTripPage = () => {
           </div>
         )}
 
-        {/* Accommodation & Transportation */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-          {accommodation?.name && (
-            <div className="bg-[#FFFFFF] p-6 sm:p-8 border border-[#E5E2E1] rounded shadow-xs space-y-3">
-              <div className="flex items-center space-x-2 text-[#6C2F00]">
-                <Building className="w-5 h-5" />
-                <h4 className="font-serif text-lg font-bold text-[#1C1B1B]">
-                  Accommodation
-                </h4>
-              </div>
-              <div className="text-xs space-y-1 text-[#54433A] pt-2 border-t border-[#F0EDED]">
-                <p>
-                  <strong>Hotel:</strong> {accommodation.name}
-                </p>
-                {accommodation.address && (
-                  <p>
-                    <strong>Address:</strong> {accommodation.address}
-                  </p>
-                )}
-                {accommodation.checkIn && (
-                  <p>
-                    <strong>Check-in:</strong>{" "}
-                    {formatDate(accommodation.checkIn)}
-                  </p>
-                )}
-              </div>
-            </div>
-          )}
-
-          {transportation?.type && (
-            <div className="bg-[#FFFFFF] p-6 sm:p-8 border border-[#E5E2E1] rounded shadow-xs space-y-3">
-              <div className="flex items-center space-x-2 text-[#6C2F00]">
-                <Plane className="w-5 h-5" />
-                <h4 className="font-serif text-lg font-bold text-[#1C1B1B]">
-                  Transit
-                </h4>
-              </div>
-              <div className="text-xs space-y-1 text-[#54433A] pt-2 border-t border-[#F0EDED]">
-                <p>
-                  <strong>Transit Type:</strong> {transportation.type}
-                </p>
-                {transportation.departureTime && (
-                  <p>
-                    <strong>Departure:</strong>{" "}
-                    {formatDate(transportation.departureTime)}
-                  </p>
-                )}
-              </div>
-            </div>
-          )}
-        </div>
-
+        {!activities.length && (
+          <p className="text-on-surface-variant">
+            No activities have been scheduled yet.
+          </p>
+        )}
         {/* PackGo Promotion Banner */}
         <div className="p-8 sm:p-10 bg-[#1C1B1B] text-[#FCF9F8] rounded text-center shadow-lg">
           <h3 className="font-serif text-2xl sm:text-3xl font-bold mb-2">

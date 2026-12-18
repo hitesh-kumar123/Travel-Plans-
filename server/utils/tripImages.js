@@ -1,4 +1,5 @@
 const Destination = require("../models/Destination");
+const { trusted } = require("mongoose");
 const { normalize } = require("./destinationCatalog");
 
 const exact = (name) =>
@@ -37,7 +38,7 @@ async function refreshTripImages(trips) {
   ].map(exact);
   const places = await Destination.find({
     $or: ["name", "aliases", "city"].map((field) => ({
-      [field]: { $in: names },
+      [field]: trusted({ $in: names }),
     })),
   })
     .select("name aliases city state images legacyIds")

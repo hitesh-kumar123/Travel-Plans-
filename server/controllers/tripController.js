@@ -1,9 +1,21 @@
 const crypto = require("crypto");
+const { trusted } = require("mongoose");
+const DAY = 86400000;
+const todayInIndia = () =>
+  Date.parse(new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10));
 const Trip = require("../models/Trip");
 const { refreshTripImages } = require("../utils/tripImages");
 const Expense = require("../models/Expense");
 const PackingList = require("../models/PackingList");
 
+function outsideTrip(trip) {
+  return trip.activities?.some(
+    (a) =>
+      a.date &&
+      (a.date < trip.startDate ||
+        a.date.getTime() >= trip.endDate.getTime() + DAY),
+  );
+}
 // Create new trip
 exports.createTrip = async (req, res) => {
   try {
@@ -19,7 +31,11 @@ exports.createTrip = async (req, res) => {
       transportation,
     } = req.body;
 
-    if (startDate && new Date(startDate) < new Date().setHours(0, 0, 0, 0)) {
+    if (
+      startDate &&
+      (status === undefined || status === "planned") &&
+      new Date(startDate).getTime() < todayInIndia()
+    ) {
       return res
         .status(400)
         .json({ msg: "Trip start date cannot be in the past" });
@@ -33,6 +49,7 @@ exports.createTrip = async (req, res) => {
       user: req.user.id,
       destination,
       destinationId: req.body.destinationId,
+      planning: req.body.planning,
       startDate,
       endDate,
       description,
@@ -43,10 +60,25 @@ exports.createTrip = async (req, res) => {
       transportation,
     });
 
+    await newTrip.validate();
+    if (outsideTrip(newTrip))
+      return res
+        .status(400)
+        .json({ msg: "Keep all activity dates within the trip dates." });
     await refreshTripImages([newTrip]);
     const trip = await newTrip.save();
     res.json(trip);
   } catch (err) {
+    if (err.name === "VersionError")
+      return res
+        .status(409)
+        .json({ msg: "This trip changed. Refresh before saving." });
+    if (err.name === "ValidationError")
+      return res.status(400).json({
+        msg: Object.values(err.errors)
+          .map((e) => e.message)
+          .join(" "),
+      });
     console.error(err.message);
     res.status(500).send("Server error");
   }
@@ -82,6 +114,10 @@ exports.getUserTrips = async (req, res) => {
       },
     });
   } catch (err) {
+    if (err.name === "VersionError")
+      return res
+        .status(409)
+        .json({ msg: "This trip changed. Refresh before saving." });
     console.error(err.message);
     res.status(500).send("Server error");
   }
@@ -99,6 +135,16 @@ exports.getTrip = async (req, res) => {
     await refreshTripImages([trip]);
     res.json(trip);
   } catch (err) {
+    if (err.name === "VersionError")
+      return res
+        .status(409)
+        .json({ msg: "This trip changed. Refresh before saving." });
+    if (err.name === "ValidationError")
+      return res.status(400).json({
+        msg: Object.values(err.errors)
+          .map((e) => e.message)
+          .join(" "),
+      });
     console.error(err.message);
     if (err.kind === "ObjectId") {
       return res.status(403).json({ message: "Access denied" });
@@ -120,6 +166,14 @@ exports.updateTrip = async (req, res) => {
       return res.status(400).json({ msg: "Budget cannot be negative" });
     }
 
+    if (
+      (req.body.revision !== undefined ||
+        (trip.editorToken && req.body.activities !== undefined)) &&
+      req.body.revision !== trip.__v
+    )
+      return res.status(409).json({
+        msg: "This trip changed. Reload to review the latest itinerary.",
+      });
     const allowedFields = [
       "destination",
       "startDate",
@@ -128,6 +182,7 @@ exports.updateTrip = async (req, res) => {
       "budget",
       "status",
       "activities",
+      "planning",
       "accommodation",
       "transportation",
     ];
@@ -147,11 +202,41 @@ exports.updateTrip = async (req, res) => {
       updateData.destinationId = req.body.destinationId;
     }
     trip.set(updateData);
+    await trip.validate();
+    const changedDates =
+      trip.isModified("startDate") || trip.isModified("endDate");
+    if ((changedDates || updateData.activities) && outsideTrip(trip))
+      return res
+        .status(400)
+        .json({ msg: "Keep all activity dates within the trip dates." });
+    if (
+      changedDates &&
+      (await Expense.exists({
+        trip: trip._id,
+        $or: [
+          { date: trusted({ $lt: trip.startDate }) },
+          { date: trusted({ $gte: new Date(trip.endDate.getTime() + DAY) }) },
+        ],
+      }))
+    )
+      return res
+        .status(400)
+        .json({ msg: "These dates would exclude a recorded expense." });
     await refreshTripImages([trip]);
     await trip.save();
 
     res.json(trip);
   } catch (err) {
+    if (err.name === "VersionError")
+      return res
+        .status(409)
+        .json({ msg: "This trip changed. Refresh before saving." });
+    if (err.name === "ValidationError")
+      return res.status(400).json({
+        msg: Object.values(err.errors)
+          .map((e) => e.message)
+          .join(" "),
+      });
     console.error(err.message);
     if (err.kind === "ObjectId") {
       return res.status(403).json({ message: "Access denied" });
@@ -175,6 +260,10 @@ exports.deleteTrip = async (req, res) => {
     await trip.deleteOne();
     res.json({ msg: "Trip removed" });
   } catch (err) {
+    if (err.name === "VersionError")
+      return res
+        .status(409)
+        .json({ msg: "This trip changed. Refresh before saving." });
     console.error(err.message);
     if (err.kind === "ObjectId") {
       return res.status(403).json({ message: "Access denied" });
@@ -188,13 +277,19 @@ exports.shareTrip = async (req, res) => {
     const trip = await Trip.findOne({ _id: req.params.id, user: req.user.id });
     if (!trip) return res.status(403).json({ message: "Access denied" });
 
-    const token = crypto.randomBytes(20).toString("hex");
+    const token =
+      (trip.shareEnabled && trip.shareToken) ||
+      crypto.randomBytes(20).toString("hex");
     trip.shareToken = token;
     trip.shareEnabled = true;
     await trip.save();
 
     res.json({ shareToken: token });
   } catch (err) {
+    if (err.name === "VersionError")
+      return res
+        .status(409)
+        .json({ msg: "This trip changed. Refresh before saving." });
     console.error(err.message);
     if (err.kind === "ObjectId") {
       return res.status(403).json({ message: "Access denied" });
@@ -211,8 +306,41 @@ exports.getSharedTrip = async (req, res) => {
       return res.status(404).json({ msg: "Shared trip not found or disabled" });
 
     await refreshTripImages([trip]);
-    res.json(trip);
+    const {
+      destination,
+      destinationCity,
+      images,
+      startDate,
+      endDate,
+      status,
+      activities,
+    } = trip;
+    res.json({
+      destination,
+      destinationCity,
+      images,
+      startDate,
+      endDate,
+      status,
+      activities: activities
+        .map(({ name, date, location, time, duration }) => ({
+          name,
+          date,
+          location,
+          time,
+          duration,
+        }))
+        .sort(
+          (a, b) =>
+            a.date - b.date ||
+            (a.time || "24:00").localeCompare(b.time || "24:00"),
+        ),
+    });
   } catch (err) {
+    if (err.name === "VersionError")
+      return res
+        .status(409)
+        .json({ msg: "This trip changed. Refresh before saving." });
     console.error(err.message);
     res.status(500).send("Server error");
   }
@@ -227,14 +355,26 @@ exports.toggleTripSharing = async (req, res) => {
       return res.status(403).json({ message: "Access denied" });
     }
 
-    trip.shareEnabled = !trip.shareEnabled;
+    trip.shareEnabled =
+      typeof req.body?.enabled === "boolean"
+        ? req.body.enabled
+        : !trip.shareEnabled;
+    if (!trip.shareEnabled) trip.shareToken = null;
+    else if (!trip.shareToken)
+      trip.shareToken = crypto.randomBytes(20).toString("hex");
 
     await trip.save();
 
     res.json({
+      revision: trip.__v,
       shareEnabled: trip.shareEnabled,
+      shareToken: trip.shareToken,
     });
   } catch (err) {
+    if (err.name === "VersionError")
+      return res
+        .status(409)
+        .json({ msg: "This trip changed. Refresh before saving." });
     console.error(err.message);
     if (err.kind === "ObjectId") {
       return res.status(403).json({ message: "Access denied" });

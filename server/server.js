@@ -106,13 +106,17 @@ const packingRoutes = require("./routes/packing");
 
 // Use routes
 app.use("/api/auth", authRoutes);
+app.use("/api/collaboration", require("./routes/collaboration"));
 app.use("/api/trips", tripRoutes);
 app.use("/api/weather", weatherRoutes);
 app.use("/api/expenses", expenseRoutes);
 app.use("/api/translator", translatorRoutes);
 app.use("/api/booking", bookingRoutes);
+app.use("/api/live", require("./routes/live"));
 app.use("/api/destinations", destinationRoutes);
 app.use("/api/packing", packingRoutes);
+app.use("/api/saved", require("./routes/saved"));
+app.use("/api/contact", require("./routes/contact"));
 
 // Base route
 app.get("/", (req, res) => {
@@ -121,12 +125,6 @@ app.get("/", (req, res) => {
 
 // Global error handler (must be last)
 app.use(errorHandler);
-
-if (!process.env.MONGO_URI) {
-  console.error(
-    "MONGO_URI is missing — set it in server/.env before using auth.",
-  );
-}
 
 const MIN_JWT_SECRET_LENGTH = 32;
 const WEAK_JWT_SECRETS = new Set([
@@ -163,17 +161,19 @@ function validateJwtSecret() {
   }
 }
 
-validateJwtSecret();
-
-// Connect to MongoDB
 mongoose.set("sanitizeFilter", true);
-mongoose
-  .connect(process.env.MONGO_URI)
-  .then(() => console.log("Connected to MongoDB"))
-  .catch((err) => console.error("Could not connect to MongoDB", err));
-
-// Start server
-const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
-});
+module.exports = app;
+if (require.main === module) {
+  validateJwtSecret();
+  if (!process.env.MONGO_URI) throw new Error("MONGO_URI is required");
+  const port = process.env.PORT || 5000;
+  mongoose
+    .connect(process.env.MONGO_URI)
+    .then(() => {
+      app.listen(port, () => console.log("Server running on port", port));
+    })
+    .catch((err) => {
+      console.error("Database connection failed", err.name);
+      process.exitCode = 1;
+    });
+}

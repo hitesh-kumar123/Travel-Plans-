@@ -1,17 +1,7 @@
-import React from "react";
+import { orderStops } from "../../../services/planner";
+import TravelLinks from "../TravelLinks";
 import PlaceImage from "../../../components/PlaceImage";
-import { Link } from "react-router-dom";
-import {
-  Calendar,
-  DollarSign,
-  MapPin,
-  CheckSquare,
-  Clock,
-  Building,
-  Plane,
-  ChevronRight,
-  ArrowRight,
-} from "lucide-react";
+import { Clock, Building, Plane } from "lucide-react";
 
 export const TripOverviewTab = ({ trip }) => {
   const {
@@ -25,7 +15,7 @@ export const TripOverviewTab = ({ trip }) => {
   } = trip;
 
   const calculateDays = () => {
-    if (!startDate || !endDate) return "3 Days";
+    if (!startDate || !endDate) return "Dates not set";
     const start = new Date(startDate);
     const end = new Date(endDate);
     const diffTime = Math.abs(end - start);
@@ -33,62 +23,61 @@ export const TripOverviewTab = ({ trip }) => {
     return `${diffDays} Day${diffDays > 1 ? "s" : ""}`;
   };
 
-  const nextActivity =
-    activities && activities.length > 0 ? activities[0] : null;
-
+  const nextActivity = [...activities].sort(orderStops)[0];
   return (
     <div className="space-y-12">
       {/* ── 1. WELCOME & SNAPSHOT METRICS BAR ── */}
       <section className="space-y-6">
         <h2 className="font-serif text-3xl sm:text-4xl font-bold text-[#1C1B1B]">
-          Your {destination} Journey
+          Trip overview
         </h2>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 py-6 border-y border-[#DAC2B6]/40 bg-[#FFFFFF] px-6 rounded shadow-xs">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-6 py-5 border border-[#DAC2B6]/40 bg-[#FFFFFF] px-4 sm:px-6 rounded-2xl shadow-xs">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-widest text-[#877369] mb-1">
+            <p className="text-sm font-medium text-on-surface-variant mb-1">
               Duration
             </p>
-            <p className="font-serif text-xl sm:text-2xl font-bold text-[#1C1B1B]">
+            <p className="font-serif text-lg sm:text-2xl font-bold text-[#1C1B1B]">
               {calculateDays()}
             </p>
           </div>
 
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-widest text-[#877369] mb-1">
-              Planned Budget
+            <p className="text-sm font-medium text-on-surface-variant mb-1">
+              Budget
             </p>
-            <p className="font-serif text-xl sm:text-2xl font-bold text-[#1C1B1B]">
+            <p className="font-serif text-lg sm:text-2xl font-bold text-[#1C1B1B]">
               ₹{Number(budget || 0).toLocaleString("en-IN")}
             </p>
           </div>
 
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-widest text-[#877369] mb-1">
+            <p className="text-sm font-medium text-on-surface-variant mb-1">
               Activities
             </p>
-            <p className="font-serif text-xl sm:text-2xl font-bold text-[#1C1B1B]">
-              {activities.length} Planned
+            <p className="font-serif text-lg sm:text-2xl font-bold text-[#1C1B1B]">
+              {activities.length}
             </p>
           </div>
 
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-widest text-[#877369] mb-1">
+            <p className="text-sm font-medium text-on-surface-variant mb-1">
               Status
             </p>
-            <p className="font-serif text-xl sm:text-2xl font-bold text-[#6C2F00] capitalize">
+            <p className="font-serif text-lg sm:text-2xl font-bold text-[#6C2F00] capitalize">
               {trip.status || "Planned"}
             </p>
           </div>
         </div>
       </section>
 
+      <TravelLinks trip={trip} wide />
       {/* ── 2. NEXT UP HIGHLIGHT CARD ── */}
-      <section className="bg-[#F6F3F2] p-6 sm:p-8 rounded border border-[#DAC2B6]/40 shadow-xs">
+      <section className="bg-[#F6F3F2] p-5 sm:p-8 rounded border border-[#DAC2B6]/40 shadow-xs">
         <div className="flex items-center space-x-2 mb-4 text-[#6C2F00]">
           <Clock className="w-4 h-4" />
           <span className="text-xs font-semibold uppercase tracking-widest">
-            Next Up
+            First activity
           </span>
         </div>
 
@@ -102,6 +91,7 @@ export const TripOverviewTab = ({ trip }) => {
                     day: "numeric",
                   })
                 : "Upcoming Milestone"}
+              {nextActivity?.time && " · " + nextActivity.time}
             </p>
             <h3 className="font-serif text-2xl sm:text-3xl font-bold text-[#1C1B1B]">
               {nextActivity?.name || `Explore ${destination}`}
@@ -125,7 +115,7 @@ export const TripOverviewTab = ({ trip }) => {
       {/* ── 3. LOGISTICS (Accommodation & Transit) ── */}
       <section className="grid grid-cols-1 md:grid-cols-2 gap-8">
         {/* Accommodation */}
-        <div className="bg-[#FFFFFF] p-6 sm:p-8 border border-[#DAC2B6]/40 rounded shadow-xs space-y-4">
+        <div className="bg-[#FFFFFF] p-5 sm:p-8 border border-[#DAC2B6]/40 rounded-2xl shadow-xs space-y-4">
           <div className="flex items-center space-x-2 text-[#6C2F00]">
             <Building className="w-5 h-5" />
             <h4 className="font-serif text-xl font-bold text-[#1C1B1B]">
@@ -136,12 +126,15 @@ export const TripOverviewTab = ({ trip }) => {
           <div className="text-xs space-y-2 text-[#54433A] pt-2 border-t border-[#F0EDED]">
             <p>
               <span className="text-[#877369] uppercase font-semibold block text-[10px]">
-                Hotel / Heritage Haveli
+                Stay
               </span>
               <strong className="text-sm text-[#1C1B1B]">
-                {accommodation?.name || `Taj Lake Palace / Heritage Haveli`}
+                {accommodation?.name || "No stay added"}
               </strong>
             </p>
+            {accommodation?.bookingRef && (
+              <p>Booking reference · {accommodation.bookingRef}</p>
+            )}
             {accommodation?.address && (
               <p>
                 <span className="text-[#877369] uppercase font-semibold block text-[10px]">
@@ -154,23 +147,26 @@ export const TripOverviewTab = ({ trip }) => {
         </div>
 
         {/* Transit */}
-        <div className="bg-[#FFFFFF] p-6 sm:p-8 border border-[#DAC2B6]/40 rounded shadow-xs space-y-4">
+        <div className="bg-[#FFFFFF] p-5 sm:p-8 border border-[#DAC2B6]/40 rounded-2xl shadow-xs space-y-4">
           <div className="flex items-center space-x-2 text-[#6C2F00]">
             <Plane className="w-5 h-5" />
             <h4 className="font-serif text-xl font-bold text-[#1C1B1B]">
-              Transit Logistics
+              Transport
             </h4>
           </div>
 
           <div className="text-xs space-y-2 text-[#54433A] pt-2 border-t border-[#F0EDED]">
             <p>
               <span className="text-[#877369] uppercase font-semibold block text-[10px]">
-                Transit Mode
+                Travel mode
               </span>
               <strong className="text-sm text-[#1C1B1B]">
-                {transportation?.type || "Direct Flight / Express Train"}
+                {transportation?.type || "No transport added"}
               </strong>
             </p>
+            {transportation?.bookingRef && (
+              <p>Booking reference · {transportation.bookingRef}</p>
+            )}
             {transportation?.departureTime && (
               <p>
                 <span className="text-[#877369] uppercase font-semibold block text-[10px]">
