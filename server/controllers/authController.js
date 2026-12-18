@@ -221,8 +221,8 @@ exports.googleAuth = async (req, res) => {
     });
   } catch {
     return res.status(500).json({
-      Sucess: false,
-      Message: "Google Authentication failed",
+      success: false,
+      message: "Google Authentication failed",
     });
   }
 };
