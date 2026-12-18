@@ -3,19 +3,24 @@ name: Welcome Bot
 on:
   issues:
     types: [opened, assigned]
-  pull_request_target:
-    types: [opened, closed]
+  workflow_run:
+    workflows: ["CI Pipeline"]
+    types: [requested]
+  push:
+    branches: [main]
+
+permissions: {}
 
 jobs:
-  welcome-message:
+  issue-message:
+    if: github.event_name == 'issues'
     runs-on: ubuntu-latest
     permissions:
       issues: write
-      pull-requests: write
     steps:
       - name: Welcome New Issue
         if: github.event_name == 'issues' && github.event.action == 'opened'
-        uses: actions/github-script@v7
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         with:
           script: |
             const body = context.payload.issue.body || "";
@@ -37,19 +42,71 @@ jobs:
 
             If you want to work on this issue, please wait to be assigned before starting your work. Happy Coding! ✨`;
 
-            github.rest.issues.createComment({
+            await github.rest.issues.createComment({
               issue_number: context.issue.number,
               owner: context.repo.owner,
               repo: context.repo.repo,
               body: issueComment
             });
 
-      - name: Welcome New Pull Request
-        if: github.event_name == 'pull_request_target' && github.event.action == 'opened'
-        uses: actions/github-script@v7
+      - name: Notify Assigned User
+        if: github.event_name == 'issues' && github.event.action == 'assigned'
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         with:
           script: |
-            const body = context.payload.pull_request.body || "";
+            const assignee = context.payload.assignee.login;
+            const comment = `👋 Hello @${assignee}!
+
+            You have been assigned to this issue. 🚀
+
+            Please review the details and feel free to ask any questions or share updates here. Happy coding! ✨`;
+
+            await github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: comment
+            });
+
+  # Only use GitHub metadata here. Never check out PR code, download artifacts
+  # or pass user-controlled text through workflow expressions in this job.
+  welcome-pr:
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: welcome-pr-${{ github.event.workflow_run.head_repository.id }}-${{ github.event.workflow_run.head_branch }}
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Welcome a pull request once
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        with:
+          script: |
+            const run = context.payload.workflow_run;
+            const repo = run.head_repository;
+            if (!repo?.owner?.login || !run.head_branch || !run.head_sha) return;
+
+            // GitHub can omit workflow_run.pull_requests for forks.
+            const { data: candidates } = await github.rest.pulls.list({
+              ...context.repo,
+              state: "open",
+              head: repo.owner.login + ":" + run.head_branch,
+              base: context.payload.repository.default_branch
+            });
+            const pr = candidates.find(p => p.head.repo?.id === repo.id &&
+              p.head.ref === run.head_branch && p.head.sha === run.head_sha);
+            if (!pr) return;
+
+            const target = { ...context.repo, issue_number: pr.number };
+            const marker = "<!-- packgo:welcome-pr -->";
+            for await (const page of github.paginate.iterator(github.rest.issues.listComments, {
+              ...target, per_page: 100
+            })) {
+              if (page.data.some(c => c.user?.login === "github-actions[bot]" &&
+                (c.body?.includes(marker) || c.body?.startsWith("🎉 Hello @")))) return;
+            }
+
+            const body = pr.body || "";
             const hasImage = /!\[.*?\]\(.*?\)|<img\s+[^>]*>|https:\/\/github\.com\/.*?\/(?:assets|user-attachments)/i.test(body);
             const containsPlaceholder = body.includes("[Image]") || body.includes("[Description]") || body.includes("issue_number");
 
@@ -64,7 +121,7 @@ jobs:
               }
             }
 
-            const prComment = `🎉 Hello @${context.payload.pull_request.user.login}!
+            const prComment = `🎉 Hello @${pr.user.login}!
 
             Thank you for your fantastic contribution to **Travel Planner**! We really appreciate the time and effort you've put into this Pull Request. 🌟
 
@@ -76,19 +133,35 @@ jobs:
 
             Thanks again for helping us make this project better! 🚀`;
 
-            github.rest.issues.createComment({
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              body: prComment
-            });
+            await github.rest.issues.createComment({ ...target, body: prComment + "\n\n" + marker });
 
-      - name: Pull Request Merged Message
-        if: github.event_name == 'pull_request_target' && github.event.action == 'closed' && github.event.pull_request.merged == true
-        uses: actions/github-script@v7
+  # GitHub closes linked issues on merge via Fixes/Closes/Resolves.
+  merged-pr:
+    if: github.event_name == 'push' && !github.event.deleted
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Thank the author of a merged pull request
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         with:
           script: |
-            const prComment = `🎉 **Congratulations @${context.payload.pull_request.user.login}! Your pull request has been successfully merged!** 🚀
+            const { data } = await github.rest.repos.listPullRequestsAssociatedWithCommit({
+              ...context.repo, commit_sha: context.sha
+            });
+            const pr = data.find(p => p.merged_at && p.merge_commit_sha === context.sha &&
+              p.base.ref === context.payload.repository.default_branch);
+            if (!pr) return;
+            const target = { ...context.repo, issue_number: pr.number };
+            const marker = "<!-- packgo:merged-pr -->";
+            for await (const page of github.paginate.iterator(github.rest.issues.listComments, {
+              ...target, per_page: 100
+            })) {
+              if (page.data.some(c => c.user?.login === "github-actions[bot]" &&
+                c.body?.includes(marker))) return;
+            }
+            const prComment = `🎉 **Congratulations @${pr.user.login}! Your pull request has been successfully merged!** 🚀
 
             Thank you so much for your valuable contribution to **Travel Planner**! We really appreciate the time, effort, and care you've put into making this project better.
 
@@ -99,28 +172,4 @@ jobs:
 
             Keep up the fantastic work, and we hope to see more of your contributions in the future! ✨`;
 
-            github.rest.issues.createComment({
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              body: prComment
-            });
-
-      - name: Notify Assigned User
-        if: github.event_name == 'issues' && github.event.action == 'assigned'
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const assignee = context.payload.assignee.login;
-            const comment = `👋 Hello @${assignee}!
-
-            You have been assigned to this issue. 🚀
-
-            Please review the details and feel free to ask any questions or share updates here. Happy coding! ✨`;
-
-            github.rest.issues.createComment({
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              body: comment
-            });
+            await github.rest.issues.createComment({ ...target, body: prComment + "\n\n" + marker });
