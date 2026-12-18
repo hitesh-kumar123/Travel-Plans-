@@ -1,59 +1,53 @@
-<div style="text-align:center;">
+# PackGo
 
-# ✈️ PackGo — Smart Travel Planner
+**Plan a trip in India around the places you want to see, the time you have and the money you can spend.**
 
-<br/>
+[Live demo](https://travel-plans-phi.vercel.app/) · [Run locally](#-getting-started) · [How to contribute](#-contributing) · [Open an issue](https://github.com/hitesh-kumar123/Travel-Plans-/issues/new/choose)
 
-[![MERN Stack](https://img.shields.io/badge/Stack-MERN-61DAFB?style=for-the-badge&logo=react&logoColor=white)](https://reactjs.org/)
-[![Node.js](https://img.shields.io/badge/Node.js-18+-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
-[![MongoDB](https://img.shields.io/badge/MongoDB-Atlas-47A248?style=for-the-badge&logo=mongodb&logoColor=white)](https://www.mongodb.com/cloud/atlas)
-[![Material UI](https://img.shields.io/badge/MUI-v6-007FFF?style=for-the-badge&logo=mui&logoColor=white)](https://mui.com/)
-[![CI Pipeline](https://img.shields.io/github/actions/workflow/status/DebasmitaBose0/Travel-Plans-/ci.yml?branch=main&style=for-the-badge&label=Build%20Check)](https://github.com/DebasmitaBose0/Travel-Plans-/actions)
-[![Security Scan](https://img.shields.io/badge/Security-Audit--Audit-brightgreen?style=for-the-badge&logo=github-actions)](https://github.com/DebasmitaBose0/Travel-Plans-/actions)
+## Why I built PackGo
 
-<br>
+While testing PackGo, I kept seeing the same destination twice. Different places sometimes shared a photo, and some photos showed an entirely different landmark. If I couldn’t trust the card I was looking at, how could I use it to plan a trip?
 
-<img src="assets/new-landing-page.png" alt="PackGo Landing Page" width="100%" />
+I could have replaced the photos one by one. With hundreds of places, I’d be doing the same work again the next time the catalogue changed. So I started looking at how PackGo decides **which place a record belongs to**.
 
-> **Plan trips. Track expenses. Check weather. Translate languages. Find flights & hotels.**
-> All in one beautiful, full-stack travel companion.
+Take **Wonderla Amusement Park**. There’s one in Kochi and another in Bengaluru. Deleting the second result by name would erase a real destination. Picking the first photo by name could show someone the wrong park. PackGo now uses the name, city and state when merging records. When a name is ambiguous, the selected destination ID tells the trip which photo to use. If there’s no confident match, PackGo leaves the photo out.
 
-<br>
+The same photo can also turn up under two different URLs. I added checks that recognise a Wikimedia thumbnail and its original as the same image. The tests also compare the contents of locally stored photos, so renaming a file can’t hide a duplicate. Those checks now run across **338 destinations**. They catch repeated images, but a unique photo can still show the wrong place.
 
-[🚀 Live Demo](https://travel-plans-phi.vercel.app/) · [📖 Docs](docs/API_DOCUMENTATION.md) · [🐛 Report Bug](../../issues) · [✨ Request Feature](../../issues)
+AI can suggest a list of places in seconds. The question I wanted PackGo to answer was **“Can I actually do this trip?”** That meant checking whether a stop fits before closing, leaving time to get there and showing how much of the budget is left.
 
-</div>
+### A trip I used to test it
+
+For 1–3 January 2027 in Jaipur, I set a **₹10,000 budget for two people**, including ₹2,000 for return travel. I chose the Budget style, a Balanced pace and Heritage as an interest. I picked Hawa Mahal as the starting point and saved Jantar Mantar.
+
+| Day one                      | What the planner allowed for                                 |
+| ---------------------------- | ------------------------------------------------------------ |
+| 9:00 am · Hawa Mahal         | An hour for the visit                                        |
+| 10:15 am · Jantar Mantar     | A 15-minute travel buffer, then two hours at the observatory |
+| 1:30 pm · Albert Hall Museum | Time for a midday break before the next visit                |
+
+The planner suggested nine stops over three days. It estimated ₹2,400 for rooms, ₹2,400 for meals, ₹1,050 for local travel and ₹900 for entry tickets. With return travel, that came to **₹8,750**, leaving **₹1,250**. These are estimates. You can adjust the costs, change the stops and save a copy offline.
+
+You can inspect the [Jaipur planning test](client/test/planner.test.js), the [catalogue checks](server/test/destinations.test.js) and the [scheduling code](client/src/services/planner.js).
+
+### Where I could use your help
+
+I’ve done my best to make PackGo useful on the road. If you know a place well, you might spot something I missed. Maybe a museum closes earlier in winter, a photo shows the wrong entrance or a short walk on the map takes half an hour in practice.
+
+**Found a case PackGo gets wrong?** [Open an issue](https://github.com/hitesh-kumar123/Travel-Plans-/issues/new/choose) before you start coding. Tell me what you were trying to plan, what went wrong and how you’d improve it. A single example from your city can help everyone who visits it.
 
 ---
 
 ## 📑 Table of Contents
 
-- [🌍 Overview](#-overview)
-- [📸 Screenshots](#-screenshots)
-- [✨ Features](#-features)
-- [🛠️ Tech Stack](#️-tech-stack)
-- [📁 Project Structure](#-project-structure)
-- [🚀 Getting Started](#-getting-started)
-- [🔑 Environment Variables](#-environment-variables)
-- [📡 API Endpoints](#-api-endpoints)
-- [🗄️ Database Models](#️-database-models)
-- [🔒 Security Features](#-security-features)
-- [🎨 Design Highlights](#-design-highlights)
-- [🔮 Future Enhancements](#-future-enhancements)
-- [🤝 Contributing](#-contributing)
-- [🌟 Contributors](#-contributors)
-- [📄 License](#-license)
-- [👥 Mentors](#-mentors)
-- [👤 Author](#-author)
-- [🙌 Thanks to Contributors](#-thanks-to-contributors)
-
----
-
-## 🌍 Overview
-
-**PackGo** is a travel planner built with MongoDB, Express, React and Node.js. Guests can build a day-by-day plan at `/plan`. Signed-in travellers can save trips, track expenses and invite others to edit stops.
-
-Whether you're planning a weekend getaway or a month-long adventure, PackGo keeps all your travel data organised, secure, and accessible from any device.
+- [Why I built PackGo](#why-i-built-packgo)
+- [A trip I used to test it](#a-trip-i-used-to-test-it)
+- [Screenshots](#-screenshots) · [Features](#-features)
+- [Tech stack](#tech-stack) · [Project structure](#project-structure)
+- [Getting started](#-getting-started) · [Environment variables](#-environment-variables) · [Troubleshooting](#troubleshooting)
+- [API endpoints](#-api-endpoints) · [Database models](#database-models) · [Security](#-security-features)
+- [Design](#-design-highlights) · [Future enhancements](#-future-enhancements)
+- [Contributing](#-contributing) · [Contributors](#-contributors) · [License](#-license) · [Author](#-author)
 
 ---
 
@@ -67,9 +61,9 @@ Whether you're planning a weekend getaway or a month-long adventure, PackGo keep
 
 ### 🗺️ Trip Detail & Expense Tracker
 
-|            Trip Detail            |            Destinations            |
-| :-------------------------------: | :--------------------------------: |
-| ![Trip Detail](assets/photo1.png) | ![Destinations](assets/photo1.png) |
+| Trip detail                            | Expense tracker                                |
+| -------------------------------------- | ---------------------------------------------- |
+| ![Trip detail](assets/trip_detail.png) | ![Expense tracker](assets/expense_tracker.png) |
 
 ---
 
@@ -125,269 +119,58 @@ Whether you're planning a weekend getaway or a month-long adventure, PackGo keep
 - Profile management and password change
 - Security headers via **Helmet** + API rate limiting
 
-### 📊 Dashboard Analytics
-
-- Trip statistics — Total, Completed, Planned, Budget overview
-- Total spending analytics across all trips
-- **Monthly trip distribution** bar chart (Recharts)
-- Quick action cards for navigation
-- Upcoming trip cards with status badges
-
-### 🕐 Recently Viewed Destinations
-
-- Tracks the last **5 destinations** you explored on the home page
-- Persists across page refreshes using **localStorage**
-- Horizontally scrollable cards with destination image, name, and location
-- One-click to jump back to a destination
-- **Clear all** button to reset history
-- No duplicates — revisiting a destination moves it to the top
-
 ---
 
-## 🛠️ Tech Stack
+## Tech stack
 
-### Frontend
+PackGo uses React, Vite, Tailwind CSS and Leaflet in the browser. The Express API stores trips and destinations in MongoDB through Mongoose. The itinerary planner runs in the browser and needs no AI service or API key.
 
-| Technology                  | Version | Purpose                                    |
-| --------------------------- | ------- | ------------------------------------------ |
-| **React**                   | 19      | Component-based UI framework               |
-| **Redux + Redux-Thunk**     | 5 / 3   | Global state management with async actions |
-| **React Router**            | v7      | Client-side routing with nested layouts    |
-| **Material-UI (MUI)**       | v6      | Pre-built UI components and theming        |
-| **Recharts**                | 3       | Bar & Pie chart data visualizations        |
-| **Axios**                   | 1       | HTTP client with JWT interceptors          |
-| **React-Toastify**          | 11      | Toast notification system                  |
-| **Leaflet / React-Leaflet** | 1.9 / 5 | Interactive maps                           |
+## Project structure
 
-### Backend
-
-## Backend Environment Setup
-
-Create a `.env` file inside the `server` directory before running the backend locally.
-
-Example:
-
-```env
-MONGO_URI=mongodb://127.0.0.1:27017/travel-plan
-PORT=5000
-FRONTEND_URL=http://localhost:3000
-```
-
-Make sure MongoDB is running locally before starting the backend server.
-
-On macOS (Homebrew):
-
-```bash
-brew services start mongodb-community
-```
-
-Then start the backend:
-
-```bash
-cd server
-npm install
-npm run dev
-```
-
-Without a valid `MONGO_URI`, authentication-related endpoints such as forgot password may fail due to database connection timeouts.
-
-| Technology                 | Version | Purpose                               |
-| -------------------------- | ------- | ------------------------------------- |
-| **Node.js**                | 18+     | JavaScript runtime                    |
-| **Express.js**             | 4       | REST API server                       |
-| **MongoDB + Mongoose**     | Atlas   | NoSQL database with schema validation |
-| **jsonwebtoken**           | —       | Token-based authentication            |
-| **bcryptjs**               | —       | Password hashing                      |
-| **Helmet**                 | —       | Security HTTP headers                 |
-| **express-rate-limit**     | —       | API rate limiting (100 req / 15 min)  |
-| **google-translate-api-x** | —       | Free Google Translate integration     |
-| **cors**                   | —       | Cross-origin resource sharing         |
-| **dotenv**                 | —       | Environment variable management       |
-
----
-
-## 📁 Project Structure
-
-```bash
-travel-planner/
-├── assets/                          # README screenshots
-│   ├── landing_page.png
-│   ├── dashboard.png
-│   ├── trip_detail.png
-│   ├── expense_tracker.png
-│   ├── weather_forecast.png
-│   └── live_translator.png
-│
-├── client/                          # ⚛️ React Frontend
-│   └── src/
-│       ├── components/
-│       │   └── PrivateRoute.js      # Auth route guard
-│       ├── pages/
-│       │   ├── Home.js              # Landing page
-│       │   ├── Login.js             # Login with image carousel
-│       │   ├── Register.js          # Multi-step registration
-│       │   ├── Dashboard.js         # Dashboard layout + sidebar
-│       │   ├── NotFound.js          # 404 page
-│       │   └── dashboard/
-│       │       ├── DashboardHome.js  # Analytics overview
-│       │       ├── TripsView.js      # Trip list + create modal
-│       │       ├── TripDetail.js     # Trip detail + expenses
-│       │       ├── ExpensesView.js   # Expense tracker + pie chart
-│       │       ├── TravelLinks.jsx   # External booking websites
-│       │       ├── WeatherView.js    # Weather forecast
-│       │       ├── TranslatorView.js # Live translator
-│       │       └── ProfileView.js    # Profile & password
-│       ├── redux/
-│       │   ├── store.js
-│       │   ├── actions/             # Async thunk actions
-│       │   ├── reducers/            # State reducers
-│       │   └── types/               # Action type constants
-│       ├── services/
-│       │   └── api.js               # Axios instance + interceptors
-│       ├── theme.js                 # MUI custom theme (Poppins)
-│       ├── App.js                   # Root component + routes
-│       └── index.js                 # Entry point
-│
-├── server/                          # 🟢 Express Backend
-│   ├── controllers/
-│   │   ├── authController.js        # Register, login, profile
-│   │   ├── tripController.js        # Trip CRUD
-│   │   ├── expenseController.js     # Expense CRUD + aggregation
-│   │   ├── weatherController.js     # OpenWeatherMap integration
-│   │   ├── translatorController.js  # Google Translate integration
-│   │   └── bookingController.js     # Places near the destination
-│   ├── models/
-│   │   ├── User.js                  # User schema + password methods
-│   │   ├── Trip.js                  # Trip schema with nested objects
-│   │   ├── Expense.js               # Expense schema linked to trips
-│   │   └── Destination.js           # Destination catalogue schema
-│   ├── routes/                      # Express route declarations
-│   ├── middleware/
-│   │   ├── auth.js                  # JWT verification middleware
-│   │   └── errorHandler.js          # Global error handler
-│   ├── data/
-│   │   ├── seed.js                  # Database seeder
-│   │   └── cleanAndSeed.js          # Clean + reseed script
-│   └── server.js                    # Express app entry point
-│
-├── .env.example                     # Environment variable template
-├── .gitignore
-├── CODE_OF_CONDUCT.md
-├── CONTRIBUTING.md
-├── LICENSE
-└── README.md
-```
+| If you want to improve                    | Start here                                                                                                | Check your change                                     |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| Duplicate destinations and photo matching | [Catalogue rules](server/utils/destinationCatalog.js) and [photo updater](scripts/update_destinations.js) | [Destination tests](server/test/destinations.test.js) |
+| Visit order, travel time and budgets      | [Planner](client/src/services/planner.js) and [opening hours](client/src/services/visitHours.js)          | [Planner tests](client/test/planner.test.js)          |
+| Offline access                            | [Device copies](client/src/services/offlineTrips.js) and [service worker](client/worker.js)               | [Offline tests](client/test/offline.test.js)          |
+| Shared itineraries                        | [Collaboration routes](server/routes/collaboration.js)                                                    | [API workflow tests](server/test/workflow.test.js)    |
+| External booking searches                 | [Provider links](client/src/services/travelLinks.js)                                                      | [Link tests](client/test/travelLinks.test.js)         |
 
 ---
 
 ## 🚀 Getting Started
 
-### Prerequisites
+Use Node.js 22.13 or newer, npm and a local MongoDB instance or an Atlas development cluster. If you plan to contribute, [start with an issue](#-contributing) and use your fork when cloning.
 
-Make sure you have the following installed:
-
-- **Node.js** v18 or higher → [Download](https://nodejs.org/)
-- **MongoDB** (local) or a free **MongoDB Atlas** cluster → [Get Atlas](https://www.mongodb.com/cloud/atlas)
-- **npm** (bundled with Node.js)
-- **OpenWeatherMap API Key** (free) → [Get Key](https://openweathermap.org/api)
-
----
-
-### 1. Clone the Repository
+### 1. Install dependencies
 
 ```bash
 git clone https://github.com/hitesh-kumar123/Travel-Plans-.git
 cd Travel-Plans-
+npm ci
+npm --prefix server ci
+npm --prefix client ci
 ```
 
-### 2. Install Dependencies
+### 2. Configure the development environment
 
-> ⚠️ **Important:**  
-> This repository uses separate frontend (`client`) and backend (`server`) environments.
->
-> Running commands like:
->
-> ```bash
-> npm run dev
-> ```
->
-> from the root directory will result in a missing script error.
->
-> Please install dependencies and run scripts separately inside the `client` and `server` directories.
-
-````bash
-
-### Important
-
-Run commands from the appropriate project directory.
-
-Backend:
-
-```bash
-cd server
-npm install
-npm run dev
-````
-
-Frontend:
-
-```bash
-cd client
-npm install
-npm start
-```
-
-Running commands from the wrong directory may result in missing files or package.json errors.
-
-### ⚠️ Important
-
-Do not run installation or start commands from the repository root directory.
-
-Install dependencies separately inside:
-
-- `server/`
-- `client/`
-
-Running commands from the root directory may result in missing script errors.
-
-# Install backend dependencies
-
-cd server
-npm install
-
-# Install frontend dependencies
-
-cd ../client
-npm install
-
-````
-
-### 3. Configure Environment Variables
-
-Copy the example file and fill in your values:
-
-```bash
-cp .env.example server/.env
-Copy-Item .env.example server\.env
-````
-
-Open `server/.env` and update:
+Create `server/.env` using [server/.env.example](server/.env.example) as a reference. Use a local development database and generate your own secret. Keep credentials out of issues and pull requests.
 
 ```env
 PORT=5000
-MONGO_URI=mongodb+srv://<username>:<password>@cluster.mongodb.net/travel-planner
-JWT_SECRET=your_super_secret_jwt_key_here
-WEATHER_API_KEY=your_openweathermap_api_key
+MONGO_URI=mongodb://127.0.0.1:27017/travel-planner
+JWT_SECRET=replace_with_a_long_random_secret
+FRONTEND_URL=http://localhost:5173
 ```
 
-> **💡 Tip:** The translator uses `google-translate-api-x` — **no API key required!**  
-> Get your free weather key at [openweathermap.org/api](https://openweathermap.org/api).
+In `client/.env`, set `VITE_API_URL=http://localhost:5000/api` to point the client at your local server.
 
-### 4. Seed the Database _(Optional but Recommended)_
+### 3. Load the destination catalogue
+
+Preview the changes, then run the sync against your development database.
 
 ```bash
-cd server
-node data/seed.js
+node server/seed.js --dry-run
+node server/seed.js
 ```
 
 The sync matches places by normalized name, city and state. It preserves unrelated records and keeps old links working when duplicates merge. Before changing existing records, it saves a local MongoDB Extended JSON backup under `tmp/destinations-*.json`. Merging duplicates needs a MongoDB replica set or Atlas for transactions.
@@ -398,23 +181,33 @@ Add new places to `server/data/india_destinations.json` with a name, city, state
 
 For places without a suitable Commons photo, `client/src/data/placePhotos.json` maps the original URL to a local copy under `client/public/place-photos/` and a source page for attribution. The client tries the original URL if the local file fails. Run `npm test` in `server/` to check for missing and repeated photos before publishing.
 
-### 5. Run the Application
+### 4. Run the application
 
-Open **two separate terminals**:
+From the repository root, start each process in its own terminal.
 
 ```bash
-# Terminal 1 — Backend (http://localhost:5000)
-cd server
-npm run dev
+# Terminal 1
+npm --prefix server run dev
 ```
 
 ```bash
-# Terminal 2 — Frontend (http://localhost:3000)
-cd client
-npm start
+# Terminal 2
+npm --prefix client run dev
 ```
 
-Then open your browser at **[http://localhost:3000](http://localhost:3000)** 🎉
+Open the [Jaipur planner](http://localhost:5173/plan?city=Jaipur) to try a trip as a guest.
+
+### 5. Check your changes
+
+```bash
+npm --prefix client test
+npm --prefix server test
+npm --prefix client run lint
+npm --prefix server run lint
+npm --prefix client run build
+```
+
+The API workflow test starts a separate local MongoDB process. Set `MONGOD_BINARY` to your `mongod` executable if the test reports that it was skipped.
 
 ---
 
@@ -425,7 +218,7 @@ Then open your browser at **[http://localhost:3000](http://localhost:3000)** �
 | `PORT`            |    ✅    | Port for the Express server (default: `5000`)                      |
 | `MONGO_URI`       |    ✅    | MongoDB connection string (local or Atlas)                         |
 | `JWT_SECRET`      |    ✅    | Secret key for signing JWT tokens (use a long random string)       |
-| `WEATHER_API_KEY` |    ✅    | Your free OpenWeatherMap API key                                   |
+| `WEATHER_API_KEY` |    ❌    | OpenWeatherMap forecasts only                                      |
 | `SMTP_HOST`       |    ❌    | SMTP server host for sending emails (ethereal fallback if omitted) |
 | `SMTP_PORT`       |    ❌    | SMTP server port (default: `587`)                                  |
 | `SMTP_SECURE`     |    ❌    | Use SSL/TLS (`true` or `false`, default: `false`)                  |
@@ -532,145 +325,69 @@ Legacy flight and hotel searches and booking requests return HTTP 410 in every e
 
 ---
 
-## 🗄️ Database Models
+## Database Models
 
-### 👤 User
+The Mongoose schemas are the reference for fields and validation.
 
-```javascript
-{
-  name:      String,   // required
-  email:     String,   // required, unique
-  password:  String,   // hashed with bcrypt
-  createdAt: Date
-}
-```
-
-### 🗺️ Trip
-
-```javascript
-{
-  user:           ObjectId,    // ref: User
-  destination:    String,
-  startDate:      Date,
-  endDate:        Date,
-  description:    String,
-  budget:         Number,
-  status:         Enum['planned', 'ongoing', 'completed'],
-  activities:     [String],
-  accommodation:  { name, address, checkIn, checkOut },
-  transportation: { type, details },
-  images:         [String],
-  notes:          String
-}
-```
-
-### 💸 Expense
-
-```javascript
-{
-  user:        ObjectId,   // ref: User
-  trip:        ObjectId,   // ref: Trip
-  amount:      Number,
-  currency:    String,     // default: 'INR'
-  category:    Enum['food', 'transport', 'accommodation', 'activities', 'shopping', 'other'],
-  description: String,
-  date:        Date
-}
-```
-
-### 📍 Destination
-
-```javascript
-{
-  name:               String,
-  city:               String,
-  state:              String,
-  category:           String,
-  description:        String,
-  images:             [String],
-  entrance_fee_inr:   Number,
-  best_time_to_visit: String,
-  rating:             Number
-}
-```
+- [Destination](server/models/Destination.js) stores place identity, location, images and visit details.
+- [Trip](server/models/Trip.js) stores dates, planning preferences, itinerary stops and sharing settings.
+- [Expense](server/models/Expense.js) records individual costs for a trip.
+- [Packing list](server/models/PackingList.js) tracks items for a trip.
+- [User](server/models/User.js) holds account details and saved places.
 
 ---
 
 ## 🔒 Security Features
 
-| Feature                | Implementation                                                                      |
-| ---------------------- | ----------------------------------------------------------------------------------- |
-| **JWT Authentication** | Stateless tokens with 24h expiry and auto-refresh interceptors                      |
-| **Password Hashing**   | bcrypt with configurable salt rounds                                                |
-| **Security Headers**   | Helmet.js sets `X-Content-Type-Options`, `X-Frame-Options`, etc.                    |
-| **Rate Limiting**      | 100 requests per 15 minutes per IP via `express-rate-limit`                         |
-| **OTP Rate Limiting**  | 60s resend cooldown, 5 max attempts, and a 24h security lockout (`otpBlockedUntil`) |
-| **CORS Policy**        | Configured to allow only specified origins                                          |
-| **Input Validation**   | Server-side validation on all user-submitted data                                   |
-| **Protected Routes**   | Frontend `<PrivateRoute>` + backend `auth` middleware guard                         |
+Keep API keys on the server. A client variable prefixed with `VITE_` is visible to the browser. Use fictional trip details when sharing examples, and remove email addresses, tokens, booking references and private links from screenshots.
+
+The [authentication middleware](server/middleware/auth.js) checks access tokens. The [collaboration routes](server/routes/collaboration.js) control editor access. Anyone signed in with an active editor link can change stops, so share it only with trusted people and revoke it when planning is finished.
 
 ---
 
 ## 🎨 Design Highlights
 
-- **Custom MUI Theme** — Poppins typography, curated palette, rounded components and consistent spacing
-- **Editorial Landing Page** — Playfair Display + DM Sans typography, hero illustrations, animated call-to-actions
-- **Fully Responsive** — Mobile-first approach; collapsible sidebar drawer on small screens
-- **Micro-animations** — Hover lift effects, card transitions, skeleton loaders
-- **Toast Notifications** — Real-time feedback (success / error / info) on all user actions via React-Toastify
-- **Interactive Charts** — Bar chart for monthly trip analytics, pie chart for expense breakdown
-
----
+Travellers can browse destination cards, edit a day at a time and see stop order on a map. The itinerary shows known closures, timing conflicts and missing fees so travellers can review the plan before leaving.
 
 ## 🔮 Future Enhancements
 
-- [x] External flight, hotel, train and bus booking links
-- [ ] AI-powered itinerary generation (OpenAI / Gemini)
-- [x] Read-only sharing and separate editor links for itinerary stops
-- [ ] Push notifications & email reminders for upcoming trips
-- [x] Offline trip copies with a service worker and manual sync
-- [ ] Travel insurance integration
-- [ ] Multi-currency expense conversion with live exchange rates
-- [ ] Trip photo gallery with image uploads (Cloudinary)
-- [ ] Dark mode toggle
-- [ ] Mobile app (React Native)
+If you want to help, here are three improvements to existing features worth discussing in an issue.
+
+- Add missing opening hours with a source and the date checked.
+- Improve travel estimates for places where the entrance is far from the map pin.
+- Make offline changes easier to compare with edits made by a travel companion.
+
+Longer-term ideas include AI-assisted planning, trip reminders, travel insurance links, a photo gallery, dark mode and a mobile app. The current [contribution guidelines](CONTRIBUTING.md) focus on improving existing features.
 
 ---
 
 ## 🤝 Contributing
 
-We ❤️ contributions from the community! PackGo is an open-source project and all kinds of contributions are welcome — bug fixes, feature additions, documentation improvements, and more.
+**Every improvement starts with a GitHub issue.** This applies to bug fixes, catalogue corrections, UI changes and improvements to existing features. You’re welcome to report a problem even if you don’t know how to fix it.
 
-Please read our:
+1. [Search existing issues](https://github.com/hitesh-kumar123/Travel-Plans-/issues) first. If someone has already reported the problem, add your example there.
+2. If the problem is new, [create an issue](https://github.com/hitesh-kumar123/Travel-Plans-/issues/new/choose) and explain it fully using the guide below.
+3. If you want to implement the change, say so in the issue and **wait for assignment before starting work**. This gives us a chance to agree on the scope and avoid duplicate effort.
+4. Once assigned, work on a branch in your fork. Test the change and open a pull request linking the issue with `Fixes #123`. Include before and after screenshots for UI changes.
 
-- 📋 [**Contributing Guidelines**](CONTRIBUTING.md) — branching strategy, commit message format, PR checklist
-- 🎓 [**Mentor Guidelines**](MENTOR_GUIDELINES.md) — instructions and expectations for GSSoC '26 Mentors
-- 🤝 [**Code of Conduct**](CODE_OF_CONDUCT.md) — community standards and expectations
+### What to include in your issue
 
-### Quick Steps
+- **The problem and its impact.** What were you trying to do, and how did the result affect your trip?
+- **A reproducible example.** Give the steps, city, place and any relevant dates, budget or device details. Use sample data and remove personal information.
+- **Actual and expected results.** Describe what PackGo shows today and what a traveller should see instead.
+- **Your proposed improvement.** If you have a fix in mind, explain how it would work and how you would test it. Include a source for a data correction or a screenshot, mockup or video for a UI change.
 
-```bash
-# 1. Fork the repository on GitHub
+### Example issue
 
-# 2. Clone your fork
-git clone https://github.com/<your-username>/Travel-Plans-.git
+> **Let me adjust the travel buffer between two stops in Jaipur**
+>
+> In the Jaipur example above, Hawa Mahal ends at 10:00 am and Jantar Mantar starts at 10:15 am. My group needs 30 minutes to get there. I can edit the next start time, but I’d like to record why we need the extra time.
+>
+> I’d add an optional travel buffer for that journey. With a 30-minute buffer, a 10:15 am start should show a warning and a 10:30 am start should clear it. Removing the override should restore the estimated 15 minutes.
 
-git fetch upstream
-git pull upstream main
+If you use AI to help with a change, make sure you can explain the result, test it yourself and disclose substantial AI assistance in the pull request.
 
-# 3. Create a feature branchP
-git checkout -b feature/your-amazing-feature
-
-
-# 4. Make your changes and commit
-git add .
-git commit -m "feat: add your amazing feature"
-
-# 5. Push and open a Pull Request
-git push origin feature/your-amazing-feature
-```
-
-> **Good First Issues** are labelled [`good first issue`](../../issues?q=label%3A%22good+first+issue%22) — a great place to start! 🌱
+Read the [contributing guidelines](CONTRIBUTING.md) for the full workflow and the [code of conduct](CODE_OF_CONDUCT.md) for community expectations. [Mentor guidelines](MENTOR_GUIDELINES.md) are also available.
 
 ---
 
